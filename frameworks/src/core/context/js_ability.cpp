@@ -27,6 +27,7 @@
 #include "js_ability_impl.h"
 #include "js_async_work.h"
 #include "js_profiler.h"
+#include "preload_seam.h"
 #include "product_adapter.h"
 #if (defined(__LINUX__) || defined(__LITEOS_A__))
 #include "ace_ability.h"
@@ -54,6 +55,43 @@ static void DumpNativeMemoryUsage()
     ProductAdapter::GetNativeMemInfo(&memInfo);
     HILOG_DEBUG(HILOG_MODULE_ACE, "available free size: %{public}d", memInfo.freeSize);
 #endif // OHOS_ACELITE_PRODUCT_WATCH
+}
+
+// FEAT-20260729-001: preload seam — a normal launch takes the render tick
+// over before InitEnvironment (upstream sequence); a preload launch yields
+// it until the suspended task is resumed.
+static void TakeOverRenderTickOnNormalLaunch(bool isPreload)
+{
+    if (!isPreload) {
+        ProductAdapter::UpdateRenderTickAcceptable(true);
+    }
+}
+
+// FEAT-20260729-001: same contract as TakeOverRenderTickOnNormalLaunch, for
+// the async work environment status (skipped on simulator builds).
+static void TakeOverAsyncEnvOnNormalLaunch(bool isPreload)
+{
+#if (MOCK_JS_ASYNC_WORK != 1)
+    if (!isPreload) {
+        JsAsyncWork::SetEnvStatus(true);
+    }
+#endif
+}
+
+// FEAT-20260729-001: after InitEnvironment the suspended preload task has
+// been resumed by the ability manager — take the render tick and the async
+// env over now. Returns true for a preload launch so the caller marks the
+// ability active (the first render tick is processed).
+static bool TakeOverResourcesOnPreloadResume(bool isPreload)
+{
+    if (isPreload) {
+        ProductAdapter::UpdateRenderTickAcceptable(true);
+#if (MOCK_JS_ASYNC_WORK != 1)
+        JsAsyncWork::SetEnvStatus(true);
+#endif
+        return true;
+    }
+    return false;
 }
 
 JSAbility::~JSAbility()
@@ -87,6 +125,12 @@ void JSAbility::Launch(const char * const abilityPath, const char * const bundle
 
     HILOG_INFO(HILOG_MODULE_ACE, "LIFECYCLE: JS Ability is launching");
 
+    // FEAT-20260729-001: preload seam — one decision for the whole launch group:
+    // a preload launch yields the render tick and the async env status until the
+    // suspended task is resumed (the feature implementation also resets the
+    // stale exiting flag here); the default answer keeps the upstream sequence
+    const bool isPreload = PreloadSeam::Get()->OnLaunchBegin(abilityPath, bundleName, token);
+
 #if (MOCK_JS_ASYNC_WORK != 1)
     JsAsyncWork::SetFatalHandleFunc(FatalHandler::IsErrorHittedWrapper, FatalHandler::IsAppExitingWrapper);
 #endif
@@ -102,13 +146,15 @@ void JSAbility::Launch(const char * const abilityPath, const char * const bundle
     }
     START_TRACING(LAUNCH);
     // mark the flag in advance to make sure we can take over render tick as soon as possible
-    ProductAdapter::UpdateRenderTickAcceptable(true);
+    TakeOverRenderTickOnNormalLaunch(isPreload);
     JSAbilityImpl *jsAbilityImpl = CastAbilityImpl(jsAbilityImpl_);
-#if (MOCK_JS_ASYNC_WORK != 1)
     // simulator uses the self-implementation for async work, this interface is not included
-    JsAsyncWork::SetEnvStatus(true);
-#endif
+    TakeOverAsyncEnvOnNormalLaunch(isPreload);
     jsAbilityImpl->InitEnvironment(abilityPath, bundleName, token);
+    if (TakeOverResourcesOnPreloadResume(isPreload)) {
+        // mark the ability active so the first render tick is processed
+        isActived_ = true;
+    }
     ACE_EVENT_PRINT(MT_ACE_FWK_LAUNCHING, 0);
     FatalHandler::GetInstance().RegisterFatalHandler(this);
 #ifdef _MINI_MULTI_TASKS_
@@ -192,11 +238,20 @@ void JSAbility::TransferToDestroy()
     ACE_EVENT_PRINT(MT_ACE_FWK_DESTROYING, 0);
     AsyncTaskManager::GetInstance().SetFront(false);
     JSAbilityImpl *jsAbilityImpl = CastAbilityImpl(jsAbilityImpl_);
-    jsAbilityImpl->CleanUp();
+    // FEAT-20260729-001: preload seam — the feature may defer the JS environment
+    // teardown until after the rendering state has been reset (engine kept alive
+    // for the suspended preloaded app); the default keeps the original ordering
+    const bool deferCleanup = PreloadSeam::Get()->OnBeforeDestroy();
+    if (!deferCleanup) {
+        jsAbilityImpl->CleanUp();
+    }
     // Reset render flag or low layer task mutex in case we are during the rendering process,
     // this situation might happen if the destroy function is called outside of JS thread, such as AMS.
     ProductAdapter::UpdateRenderTickAcceptable(false);
     FatalHandler::GetInstance().ResetRendering();
+    if (deferCleanup) {
+        jsAbilityImpl->CleanUp();
+    }
     FatalHandler::GetInstance().SetExitingFlag(false);
 #if (FEATURE_SCREEN_ON_VISIBLE == 1)
     if (ProductAdapter::SetScreenOnVisible(false) == false) {

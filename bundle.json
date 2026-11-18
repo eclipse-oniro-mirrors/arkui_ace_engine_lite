@@ -22,7 +22,8 @@
       "ace_engine_lite_enable_gradient_capability",
       "ace_engine_lite_enable_svg_component_config",
       "ace_engine_lite_feature_product_config",
-      "ace_engine_lite_feature_page_transition_effect"
+      "ace_engine_lite_feature_page_transition_effect",
+      "ace_engine_lite_enable_app_preload"
     ],
     "adapted_system_type": [ "mini","small" ],
     "rom": "521KB",

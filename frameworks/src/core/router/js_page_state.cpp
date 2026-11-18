@@ -19,6 +19,7 @@
 #include "ace_log.h"
 #include "fatal_handler.h"
 #include "js_profiler.h"
+#include "preload_seam.h"
 
 namespace OHOS {
 namespace ACELite {
@@ -69,6 +70,12 @@ void PageShowState::Handle(StateMachine &sm)
         sm.InvokePageLifeCycleCallback(PAGE_LIFECYCLE_CALLBACK_ON_SHOW);
         STOP_TRACING();
         sm.SetCurrentState(SHOW_STATE);
+    } else if ((currState == SHOW_STATE) && PreloadSeam::Get()->ShouldReShowOnShowState()) {
+        // FEAT-20260729-001: preload resume path — DeliverCreate already moved
+        // this state machine to SHOW; re-show ensures RootView attachment and
+        // visibility (idempotent view attach). The default falls through to
+        // the original invalid-state diagnostics.
+        sm.ShowPage();
     } else {
         HILOG_ERROR(HILOG_MODULE_ACE, "current state(%{public}d) is invalid when changing ready state to show state.",
                     currState);

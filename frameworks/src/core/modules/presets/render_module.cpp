@@ -41,6 +41,10 @@ const int RenderModule::ARG_LENGTH_TAG_ONLY = 1;
 const int RenderModule::ARG_LENGTH_WITHOUT_OPTIONS = 2;
 const int RenderModule::ARG_LENGTH_WITH_OPTIONS = 3;
 const int RenderModule::ARG_LENGTH_RENDER = 2;
+// FEAT-20260729-001: capture the styleSheet of the most recent InitStyleSheet
+// call (see GetLastStyleSheet). Consumed by the preload feature layer when
+// saving $styleSheet onto the viewModel after a skipped re-run.
+static jerry_value_t g_lastStyleSheet = UNDEFINED;
 
 void RenderModule::Init()
 {
@@ -172,7 +176,27 @@ jerry_value_t RenderModule::InitStyleSheet(const jerry_value_t func,
     START_TRACING(STYLESHEET_INIT);
     manager->InitStyleSheet(args[0]);
     STOP_TRACING();
+    // FEAT-20260729-001: capture styleSheet for later restoration when skip re-run is used.
+    // ViewModel constructor calls initStyleSheet(value) during jerry_run.
+    // After jerry_run returns, the preload eval helper saves $styleSheet on the viewModel.
+    if (g_lastStyleSheet != UNDEFINED) {
+        jerry_release_value(g_lastStyleSheet);
+    }
+    g_lastStyleSheet = jerry_acquire_value(args[0]);
     return jerry_create_boolean(true);
+}
+
+jerry_value_t RenderModule::GetLastStyleSheet()
+{
+    return g_lastStyleSheet;
+}
+
+void RenderModule::ResetLastStyleSheet()
+{
+    if (g_lastStyleSheet != UNDEFINED) {
+        jerry_release_value(g_lastStyleSheet);
+        g_lastStyleSheet = UNDEFINED;
+    }
 }
 
 jerry_value_t RenderModule::LoopRender(const jerry_value_t func,

@@ -45,6 +45,15 @@ public:
         renderModule.Init();
     }
 
+    /*
+     * FEAT-20260729-001: capture styleSheet during jerry_run (ViewModel constructor
+     * calls initStyleSheet). After jerry_run returns, the preload feature layer
+     * saves $styleSheet on the viewModel for later restoration when skip re-run
+     * (GetCachedResult) is used. ResetLastStyleSheet releases the captured value.
+     */
+    static jerry_value_t GetLastStyleSheet();
+    static void ResetLastStyleSheet();
+
 private:
     static jerry_value_t
         CreateElement(const jerry_value_t tagName, const jerry_value_t options, const jerry_value_t children);
