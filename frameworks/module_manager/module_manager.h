@@ -17,6 +17,7 @@
 #define OHOS_ACELITE_MODULE_MANAGER_H
 
 #include "jsi.h"
+#include "jsi_module_registry.h"
 #include "non_copyable.h"
 #include "product_adapter.h"
 
@@ -87,6 +88,16 @@ public:
      */
     void SetBundleNameGetter(BundleNameGetter getter);
 
+    /**
+     * @brief Configure the private application code directory from an Ability path.
+     */
+    void SetNativeAppCodePath(const char *abilityPath);
+
+    /**
+     * @brief Unregister and close application Native modules after JS cleanup.
+     */
+    void UnloadNativeModules();
+
 private:
     struct CallbackNode : public MemoryHeap {
         ACE_DISALLOW_COPY_AND_MOVE(CallbackNode);
@@ -141,6 +152,9 @@ private:
         JSIValue& categoryObj, const char * const bundleName = nullptr);
 
     JSIValue InitModuleObject(const char * const name, Module module, JSIValue& categoryObj);
+    JSIValue GetRegisteredModuleObject(const char * const name);
+    JSIValue LoadNativeModule(const char * const fileName);
+    bool ParseNativeModuleName(const char *fileName, char *name, size_t nameSize) const;
 
     // *resPtr should be freed by caller when it's not nullptr and won't be used any more
     bool CreateString(const char * const srcStr, char** resPtr) const;

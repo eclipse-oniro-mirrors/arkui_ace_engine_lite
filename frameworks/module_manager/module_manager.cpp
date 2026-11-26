@@ -21,6 +21,9 @@
 #include "ace_log.h"
 #include "internal/jsi_internal.h"
 #include "ohos_module_config.h"
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+#include "native_module_loader.h"
+#endif
 
 namespace OHOS {
 namespace ACELite {
@@ -29,6 +32,12 @@ JSIValue ModuleManager::requiredSystemModules = 0;
 
 JSIValue ModuleManager::RequireModule(const char * const moduleName)
 {
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+    char nativeName[128] = {0};
+    if (ParseNativeModuleName(moduleName, nativeName, sizeof(nativeName))) {
+        return LoadNativeModule(moduleName);
+    }
+#endif
     char* category = nullptr;
     char* name = nullptr;
     if (!ParseModuleName(moduleName, &category, &name)) {
@@ -53,6 +62,12 @@ JSIValue ModuleManager::RequireModule(const char * const moduleName)
             moduleObj = GetModuleObject(name, nullptr, 0, requiredSystemModules, bundleName);
         }
 #endif // FEATURE_PRIVATE_MODULE
+        if (JSI::ValueIsUndefined(moduleObj)) {
+            moduleObj = GetRegisteredModuleObject(name);
+        }
+        if (JSI::ValueIsUndefined(moduleObj)) {
+            HILOG_ERROR(HILOG_MODULE_ACE, "ModuleManager: module %{public}s is not registered", moduleName);
+        }
     } else {
         moduleObj = JSI::CreateUndefined();
         HILOG_ERROR(HILOG_MODULE_ACE, "ModuleManager:RequireModule category %{public}s does not exists!", category);
@@ -65,6 +80,69 @@ JSIValue ModuleManager::RequireModule(const char * const moduleName)
     return moduleObj;
 }
 
+bool ModuleManager::ParseNativeModuleName(const char *fileName, char *name, size_t nameSize) const
+{
+    if ((fileName == nullptr) || (name == nullptr) || (nameSize == 0)) {
+        return false;
+    }
+    size_t length = strlen(fileName);
+    size_t suffixLength = 0;
+    if ((length > 5) && (strcmp(fileName + length - 5, ".z.so") == 0)) {
+        suffixLength = 5;
+    } else if ((length > 3) && (strcmp(fileName + length - 3, ".so") == 0)) {
+        suffixLength = 3;
+    } else {
+        return false;
+    }
+    if ((length <= 3 + suffixLength) || (strncmp(fileName, "lib", 3) != 0)) {
+        return false;
+    }
+    size_t moduleLength = length - 3 - suffixLength;
+    if (moduleLength >= nameSize) {
+        return false;
+    }
+    for (size_t index = 3; index < length - suffixLength; index++) {
+        char value = fileName[index];
+        if (!((value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+            (value >= '0' && value <= '9') || value == '_')) {
+            return false;
+        }
+    }
+    if (memcpy_s(name, nameSize, fileName + 3, moduleLength) != EOK) {
+        return false;
+    }
+    name[moduleLength] = '\0';
+    return true;
+}
+
+JSIValue ModuleManager::LoadNativeModule(const char * const fileName)
+{
+#if defined(__LITEOS_M__) || defined(TARGET_SIMULATOR)
+    (void)fileName;
+    return JSI::CreateUndefined();
+#else
+    char moduleName[128] = {0};
+    if (!ParseNativeModuleName(fileName, moduleName, sizeof(moduleName))) {
+        return JSI::CreateUndefined();
+    }
+    if (!NativeModuleLoader::GetInstance()->Load(fileName, moduleName)) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "ModuleManager: native module %{public}s load failed", fileName);
+        return JSI::CreateUndefined();
+    }
+    return GetRegisteredModuleObject(moduleName);
+#endif
+}
+
+JSIValue ModuleManager::GetRegisteredModuleObject(const char * const name)
+{
+    const jsi_module* registeredModule = JSIModuleRegistry::GetInstance()->Find(name);
+    if (registeredModule == nullptr) {
+        return JSI::CreateUndefined();
+    }
+    Module module = { registeredModule->name, registeredModule->register_func };
+    return InitModuleObject(name, module, requiredSystemModules);
+}
+
 void ModuleManager::CleanUpModule()
 {
     if (requiredSystemModules != 0) {
@@ -72,6 +150,22 @@ void ModuleManager::CleanUpModule()
         requiredSystemModules = 0;
     }
     InvokeCallbacks(onDestroyHead_);
+}
+
+void ModuleManager::SetNativeAppCodePath(const char *abilityPath)
+{
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+    NativeModuleLoader::GetInstance()->SetAppCodePath(abilityPath);
+#else
+    (void)abilityPath;
+#endif
+}
+
+void ModuleManager::UnloadNativeModules()
+{
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+    NativeModuleLoader::GetInstance()->UnloadAll();
+#endif
 }
 
 bool ModuleManager::ParseModuleName(const char * const moduleName, char** category, char** name) const

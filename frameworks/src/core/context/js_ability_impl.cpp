@@ -57,6 +57,7 @@ void JSAbilityImpl::InitEnvironment(const char * const abilityPath, const char *
     // but after debugger config is set
     appJsEnv->InitRuntimeMode();
     appContext_->SetCurrentAbilityInfo(abilityPath, bundleName, token);
+    ModuleManager::GetInstance()->SetNativeAppCodePath(abilityPath);
     appContext_->SetTopJSAbilityImpl(this);
     appJsEnv->InitJsFramework();
     appContext_->LoadApiVersion();
@@ -124,6 +125,7 @@ void JSAbilityImpl::CleanUp()
 
     ModuleManager::GetInstance()->OnTerminate();
     JsAppEnvironment::GetInstance()->Cleanup();
+    ModuleManager::GetInstance()->UnloadNativeModules();
     isEnvInit_ = false;
     appContext_->SetAbilityState(TopAbilityState::ABILITY_DESTROYED);
     OUTPUT_TRACE();
