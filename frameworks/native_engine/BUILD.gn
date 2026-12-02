@@ -21,7 +21,58 @@ native_engine_root =
     "//foundation/arkui/ace_engine_lite/frameworks/native_engine"
 
 lite_component("ace_native_engine_lite") {
-  features = [ ":ace_native_engine" ]
+  features = [
+    ":ace_native_engine",
+    ":jsi",
+  ]
+}
+
+lite_library("jsi") {
+  if (ohos_kernel_type == "liteos_m") {
+    target_type = "static_library"
+    if (defined(board_toolchain_type) && board_toolchain_type == "iccarm") {
+      cflags = [
+        "--diag_suppress",
+        "Pa137,Pe226",
+      ]
+      cflags_cc = cflags
+    }
+  } else {
+    target_type = "shared_library"
+  }
+
+  include_dirs = [
+    "$ace_common_root/log",
+    "$ace_common_root/memory",
+    "$ace_interface_root/base",
+    "$ace_interface_root/jsi",
+    "$native_engine_root/jsi/internal",
+    "//base/hiviewdfx/hilog_lite/interfaces/native/kits",
+    "//third_party/jerryscript/jerry-core/include",
+  ]
+
+  sources = [
+    "$native_engine_root/jsi/jsi.cpp",
+    "//foundation/arkui/ace_engine_lite/frameworks/module_manager/jsi_module_registry.cpp",
+  ]
+
+  deps = [ "$ace_target_root" ]
+
+  public_deps = [ "$ace_common_root:ace_common_lite" ]
+
+  if (ohos_kernel_type == "liteos_m") {
+    public_deps += [
+      "//third_party/bounds_checking_function:libsec_static",
+      "//third_party/jerryscript:jerry_engine",
+    ]
+  } else {
+    deps += [
+      "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared",
+      "//third_party/jerryscript/jerry-port/default:jerry-port-default_shared",
+    ]
+    public_deps += [ "//third_party/jerryscript/jerry-core:jerry-core_shared" ]
+    ldflags = [ "-Wl,-soname,libjsi.so" ]
+  }
 }
 
 lite_library("ace_native_engine") {
@@ -54,13 +105,19 @@ lite_library("ace_native_engine") {
 
   deps = [ "$ace_target_root" ]
 
+  if (ohos_kernel_type != "liteos_m") {
+    deps += [ "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared" ]
+  }
+
   sources = [
     "$native_engine_root/async/js_async_work.cpp",
     "$native_engine_root/async/message_queue_utils.cpp",
-    "$native_engine_root/jsi/jsi.cpp",
   ]
 
-  public_deps = [ "$ace_common_root:ace_common_lite" ]
+  public_deps = [
+    ":jsi",
+    "$ace_common_root:ace_common_lite",
+  ]
 
   if (ohos_kernel_type == "liteos_m") {
     public_deps += [

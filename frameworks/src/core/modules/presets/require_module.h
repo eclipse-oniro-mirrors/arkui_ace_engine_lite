@@ -50,6 +50,10 @@ private:
                                       const jerry_value_t obj,
                                       const jerry_value_t *args,
                                       const jerry_length_t argsNum);
+    static jerry_value_t ImportNativeAppModule(const jerry_value_t func,
+                                               const jerry_value_t obj,
+                                               const jerry_value_t *args,
+                                               const jerry_length_t argsNum);
 };
 } // namespace ACELite
 } // namespace OHOS

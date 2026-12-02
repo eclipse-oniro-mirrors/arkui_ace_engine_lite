@@ -56,7 +56,10 @@ lite_library("ace_common") {
   if (ohos_kernel_type == "liteos_m") {
     deps = [ "//third_party/bounds_checking_function:libsec_static" ]
   } else {
-    deps = [ "//third_party/bounds_checking_function:libsec_shared" ]
+    deps = [
+      "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared",
+      "//third_party/bounds_checking_function:libsec_shared",
+    ]
   }
   deps += [ "$ace_target_root" ]
 }

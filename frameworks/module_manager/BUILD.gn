@@ -46,6 +46,9 @@ lite_library("ace_module_manager") {
   deps = [ "$ace_target_root" ]
 
   sources = [ "$ace_frameworks_root/module_manager/module_manager.cpp" ]
+  if (ohos_kernel_type != "liteos_m") {
+    sources += [ "$ace_frameworks_root/module_manager/native_module_loader.cpp" ]
+  }
 
   public_deps = [
     "$ace_frameworks_root/common:ace_common_lite",

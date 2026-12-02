@@ -35,6 +35,7 @@
       "components": [
          "bundle_framework_lite",
          "huks",
+         "hilog_lite",
          "ui_lite",
          "surface_lite",
          "i18n_lite",

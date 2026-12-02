@@ -32,6 +32,7 @@ if (os_level == "standard") {
       "$ACE_LITE_COMMON_PATH/memory/cache/cache_manager.cpp",
       "$ACE_LITE_COMMON_PATH/memory/mem_proc.cpp",
       "$ACE_LITE_COMMON_PATH/memory/memory_heap.cpp",
+      "$MODULE_MANAGER_PATH/jsi_module_registry.cpp",
       "$MODULE_MANAGER_PATH/module_manager.cpp",
       "$NATIVE_ENGINE_PATH/jsi/jsi.cpp",
       "//foundation/arkui/ace_engine_lite/frameworks/src/core/modules/presets/feature_ability_module.cpp",
