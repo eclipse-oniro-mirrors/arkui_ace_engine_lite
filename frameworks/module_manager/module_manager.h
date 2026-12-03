@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2020-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -152,8 +152,9 @@ private:
         JSIValue& categoryObj, const char * const bundleName = nullptr);
 
     JSIValue InitModuleObject(const char * const name, Module module, JSIValue& categoryObj);
+    JSIValue CacheModuleObject(const char * const name, const JSIValue exports, JSIValue& categoryObj);
     JSIValue GetRegisteredModuleObject(const char * const name);
-    JSIValue LoadNativeModule(const char * const fileName);
+    JSIValue LoadNativeModule(const char * const name);
     bool ParseNativeModuleName(const char *fileName, char *name, size_t nameSize) const;
 
     // *resPtr should be freed by caller when it's not nullptr and won't be used any more

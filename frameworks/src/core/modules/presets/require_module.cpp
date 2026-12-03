@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020 Huawei Device Co., Ltd.
+ * Copyright (c) 2020-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,9 +23,7 @@ void RequireModule::Init()
 {
     const char * const funcNameRequire = "requireNative";
     CreateNamedFunction(funcNameRequire, ImportModule);
-#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
     CreateNamedFunction("requireNapi", ImportNativeAppModule);
-#endif
 }
 
 jerry_value_t RequireModule::ImportModule(const jerry_value_t func,

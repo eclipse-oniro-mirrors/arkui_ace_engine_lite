@@ -1,4 +1,4 @@
-#Copyright (c) 2021 Huawei Device Co., Ltd.
+#Copyright (c) 2021-2026 Huawei Device Co., Ltd.
 #Licensed under the Apache License, Version 2.0 (the "License");
 #you may not use this file except in compliance with the License.
 #You may obtain a copy of the License at
@@ -48,6 +48,8 @@ lite_library("ace_module_manager") {
   sources = [ "$ace_frameworks_root/module_manager/module_manager.cpp" ]
   if (ohos_kernel_type != "liteos_m") {
     sources += [ "$ace_frameworks_root/module_manager/native_module_loader.cpp" ]
+  } else {
+    sources += [ "$ace_frameworks_root/module_manager/native_module_static_loader.cpp" ]
   }
 
   public_deps = [

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2020-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,21 +23,38 @@
 #include "ohos_module_config.h"
 #if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
 #include "native_module_loader.h"
+#elif defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+#include "native_module_static_loader.h"
 #endif
 
 namespace OHOS {
 namespace ACELite {
+#if !defined(TARGET_SIMULATOR)
+namespace {
+// error message for the module loading failure codes
+const char *MapModuleErrMsg(uint32_t errCode)
+{
+    switch (errCode) {
+        case JSI_ERR_CODE_MODULE_DLOPEN_FAILED:
+            return "Native module dlopen failed";
+        case JSI_ERR_CODE_MODULE_SYMBOL_NOT_FOUND:
+            return "Native module register symbol not found";
+        default:
+            return "Native module not found or load failed";
+    }
+}
+} // namespace
+#endif
+
 // Initialization of static variables
 JSIValue ModuleManager::requiredSystemModules = 0;
 
 JSIValue ModuleManager::RequireModule(const char * const moduleName)
 {
-#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
     char nativeName[128] = {0};
     if (ParseNativeModuleName(moduleName, nativeName, sizeof(nativeName))) {
-        return LoadNativeModule(moduleName);
+        return LoadNativeModule(nativeName);
     }
-#endif
     char* category = nullptr;
     char* name = nullptr;
     if (!ParseModuleName(moduleName, &category, &name)) {
@@ -115,21 +132,49 @@ bool ModuleManager::ParseNativeModuleName(const char *fileName, char *name, size
     return true;
 }
 
-JSIValue ModuleManager::LoadNativeModule(const char * const fileName)
+JSIValue ModuleManager::LoadNativeModule(const char * const name)
 {
-#if defined(__LITEOS_M__) || defined(TARGET_SIMULATOR)
-    (void)fileName;
-    return JSI::CreateUndefined();
+#if defined(TARGET_SIMULATOR)
+    HILOG_WARN(HILOG_MODULE_ACE, "Native module %{public}s is not supported in the simulator", name);
+    return JSI::CreateErrorWithCode(JSI_ERR_CODE_NOT_SUPPORTED, "Native module loading is not supported");
 #else
-    char moduleName[128] = {0};
-    if (!ParseNativeModuleName(fileName, moduleName, sizeof(moduleName))) {
-        return JSI::CreateUndefined();
+    if (requiredSystemModules != 0) {
+        JSIValue cached = JSI::GetNamedProperty(requiredSystemModules, name);
+        if (!JSI::ValueIsUndefined(cached)) {
+            return cached;
+        }
+        JSI::ReleaseValue(cached);
     }
-    if (!NativeModuleLoader::GetInstance()->Load(fileName, moduleName)) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "ModuleManager: native module %{public}s load failed", fileName);
-        return JSI::CreateUndefined();
+    JSIValue exports = JSI::CreateObject();
+#if defined(__LITEOS_M__)
+    uint32_t code = 0;
+    const jsi_module *module = JSIModuleRegistry::GetInstance()->Find(name);
+    if (module != nullptr && module->register_func != nullptr) {
+        module->register_func(exports);
+    } else if (!NativeModuleStaticLoader::GetInstance()->LoadModule(name, exports)) {
+        code = JSI_ERR_CODE_MODULE_NOT_FOUND;
     }
-    return GetRegisteredModuleObject(moduleName);
+#else
+#if (ENABLE_JERRY == 1)
+    ModuleInitErrorCapture capture;
+#endif
+    uint32_t code = NativeModuleLoader::GetInstance()->Load(name, exports);
+#if (ENABLE_JERRY == 1)
+    jerry_value_t error = capture.TakeError();
+    if (error != 0) {
+        JSI::ReleaseValue(exports);
+        return AS_JSI_VALUE(error);
+    }
+#endif
+#endif
+    if (code != 0) {
+        JSI::ReleaseValue(exports);
+        HILOG_ERROR(HILOG_MODULE_ACE, "Native module %{public}s load failed (%{public}u)", name, code);
+        return JSI::CreateErrorWithCode(code, MapModuleErrMsg(code));
+    }
+    JSIValue result = CacheModuleObject(name, exports, requiredSystemModules);
+    JSI::ReleaseValue(exports);
+    return result;
 #endif
 }
 
@@ -278,21 +323,29 @@ JSIValue ModuleManager::InitModuleObject(const char * const name, Module module,
     if (JSI::ValueIsUndefined(moduleObj)) {
         JSIValue exports = JSI::CreateObject();
         module.initFunc(exports);
-
-        // Get OnDestroy callback from module object
-        NativeCallback destroy = GetNativeCallback(exports, nullptr);
-        JsiCallback destroyHandler = GetJsiCallback(exports, ON_DESTROY_HANDLER);
-        InsertCallback(onDestroyHead_, destroy, destroyHandler);
-
-        // Insert OnTerminate callback to callback list
-        InsertTerminateCallback(name, exports);
-
-        // Set module object to cached object
-        JSI::SetNamedProperty(categoryObj, name, exports);
+        moduleObj = CacheModuleObject(name, exports, categoryObj);
         JSI::ReleaseValue(exports);
-        moduleObj = JSI::GetNamedProperty(categoryObj, name);
     }
     return moduleObj;
+}
+
+JSIValue ModuleManager::CacheModuleObject(const char * const name, const JSIValue exports, JSIValue& categoryObj)
+{
+    if (categoryObj == 0) {
+        categoryObj = JSI::CreateObject();
+    }
+
+    // Collect the lifecycle callbacks the same way as built-in modules
+    NativeCallback destroy = GetNativeCallback(exports, nullptr);
+    JsiCallback destroyHandler = GetJsiCallback(exports, ON_DESTROY_HANDLER);
+    InsertCallback(onDestroyHead_, destroy, destroyHandler);
+
+    // Insert OnTerminate callback to callback list
+    InsertTerminateCallback(name, exports);
+
+    // Set module object to cached object
+    JSI::SetNamedProperty(categoryObj, name, exports);
+    return JSI::GetNamedProperty(categoryObj, name);
 }
 
 void ModuleManager::InsertTerminateCallback(const char * const name, const JSIValue& moduleObj)

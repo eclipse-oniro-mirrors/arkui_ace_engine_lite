@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -28,6 +28,28 @@
 #define AS_JERRY_VALUE(jsiValue) (jerry_value_t)(uintptr_t) jsiValue
 #define AS_JLENGTH_VALUE(jsiValue) (jerry_length_t)(uintptr_t) jsiValue
 #define AS_JSI_VALUE(jValue) (JSIValue)(uintptr_t) jValue
+#endif
+
+#if (ENABLE_JERRY == 1) && !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+namespace OHOS {
+namespace ACELite {
+// Retains an exception raised by a JS callback during native module initialization.
+class ModuleInitErrorCapture final {
+public:
+    ModuleInitErrorCapture();
+    ~ModuleInitErrorCapture();
+    ModuleInitErrorCapture(const ModuleInitErrorCapture &) = delete;
+    ModuleInitErrorCapture &operator=(const ModuleInitErrorCapture &) = delete;
+    static void Record(jerry_value_t error);
+    jerry_value_t TakeError();
+
+private:
+    static thread_local ModuleInitErrorCapture *active_;
+    ModuleInitErrorCapture *previous_;
+    jerry_value_t error_ = 0;
+};
+} // namespace ACELite
+} // namespace OHOS
 #endif
 
 /**
