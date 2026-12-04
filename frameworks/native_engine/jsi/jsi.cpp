@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2020-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -425,6 +425,38 @@ void JSI::ReleaseString(char *&str)
     }
 }
 
+#if (ENABLE_JERRY == 1) && !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+thread_local ModuleInitErrorCapture *ModuleInitErrorCapture::active_ = nullptr;
+
+ModuleInitErrorCapture::ModuleInitErrorCapture() : previous_(active_)
+{
+    active_ = this;
+}
+
+ModuleInitErrorCapture::~ModuleInitErrorCapture()
+{
+    active_ = previous_;
+    if (error_ != 0) {
+        jerry_release_value(error_);
+    }
+}
+
+void ModuleInitErrorCapture::Record(jerry_value_t error)
+{
+    if (active_ == nullptr || active_->error_ != 0) {
+        return;
+    }
+    active_->error_ = jerry_acquire_value(error);
+}
+
+jerry_value_t ModuleInitErrorCapture::TakeError()
+{
+    const auto error = error_;
+    error_ = 0;
+    return error;
+}
+#endif
+
 void JSI::CallFunction(JSIValue funcObj, JSIValue thisVal, const JSIValue *argv, uint8_t argc)
 {
     if (!ValueIsFunction(funcObj)) {
@@ -436,6 +468,9 @@ void JSI::CallFunction(JSIValue funcObj, JSIValue thisVal, const JSIValue *argv,
     if ((argv == nullptr) || argc == 0) {
         jerry_value_t ret = jerry_call_function(jFunc, jThis, nullptr, 0);
         if (jerry_value_is_error(ret)) {
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+            ModuleInitErrorCapture::Record(ret);
+#endif
             HILOG_ERROR(HILOG_MODULE_ACE, "JSI:CallFunction error returned!");
         }
         jerry_release_value(ret);
@@ -452,6 +487,9 @@ void JSI::CallFunction(JSIValue funcObj, JSIValue thisVal, const JSIValue *argv,
     }
     jerry_value_t ret = jerry_call_function(jFunc, jThis, jArgv, argc);
     if (jerry_value_is_error(ret)) {
+#if !defined(__LITEOS_M__) && !defined(TARGET_SIMULATOR)
+        ModuleInitErrorCapture::Record(ret);
+#endif
         HILOG_ERROR(HILOG_MODULE_ACE, "JSI:CallFunction error returned!");
     }
     jerry_release_value(ret);

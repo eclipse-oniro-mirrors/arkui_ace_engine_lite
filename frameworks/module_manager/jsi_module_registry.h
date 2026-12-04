@@ -72,13 +72,31 @@ public:
      */
     bool Unregister(const jsi_module* mod);
 
+    /**
+     * @brief Set the key associated with new registrations during library loading.
+     *
+     * @param moduleName Module key, or nullptr to clear it. The loader retains
+     *                   the key until its registrations are removed.
+     * @return Previous module key, or nullptr if no key was set.
+     */
+    const char* SetLoadingModuleName(const char* moduleName);
+
+    /**
+     * @brief Remove all registrations for a module key before unloading its library.
+     *
+     * @param moduleKey Key used during loading. If nullptr, the call returns immediately.
+     */
+    void UnregisterByModuleKey(const char* moduleKey);
+
 private:
     struct ModuleNode : public MemoryHeap {
         const jsi_module* module;
+        const char* moduleKey;
         ModuleNode* next;
     };
 
     ModuleNode* head_ = nullptr;
+    const char* loadingModuleName_ = nullptr;
 };
 
 } // namespace ACELite

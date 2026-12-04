@@ -50,6 +50,7 @@ void JSIModuleRegistry::Register(const jsi_module* mod)
         return;
     }
     node->module = mod;
+    node->moduleKey = loadingModuleName_;
     node->next = head_;
     head_ = node;
 
@@ -93,6 +94,30 @@ bool JSIModuleRegistry::Unregister(const jsi_module* mod)
         current = current->next;
     }
     return false;
+}
+
+const char* JSIModuleRegistry::SetLoadingModuleName(const char* moduleName)
+{
+    const char* previousModuleName = loadingModuleName_;
+    loadingModuleName_ = moduleName;
+    return previousModuleName;
+}
+
+void JSIModuleRegistry::UnregisterByModuleKey(const char* moduleKey)
+{
+    if (moduleKey == nullptr) {
+        return;
+    }
+    ModuleNode** link = &head_;
+    while (*link != nullptr) {
+        ModuleNode* node = *link;
+        if (node->moduleKey != nullptr && std::strcmp(node->moduleKey, moduleKey) == 0) {
+            *link = node->next;
+            delete node;
+        } else {
+            link = &node->next;
+        }
+    }
 }
 
 } // namespace ACELite

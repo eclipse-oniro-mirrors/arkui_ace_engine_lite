@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020 Huawei Device Co., Ltd.
+ * Copyright (c) 2020-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -68,6 +68,11 @@ constexpr int8_t JSI_ERR_FAIL = -1;
 constexpr uint32_t JSI_ERR_CODE_PERMISSION_DENIED = 201;
 constexpr uint32_t JSI_ERR_CODE_PARAM_CHECK_FAILED = 401;
 constexpr uint32_t JSI_ERR_CODE_NOT_SUPPORTED = 801;
+
+// error codes for native module loading (jsi/napi module require)
+constexpr uint32_t JSI_ERR_CODE_MODULE_NOT_FOUND = 100001;
+constexpr uint32_t JSI_ERR_CODE_MODULE_DLOPEN_FAILED = 100002;
+constexpr uint32_t JSI_ERR_CODE_MODULE_SYMBOL_NOT_FOUND = 100003;
 
 /**
  * @enum    TypedArrayType

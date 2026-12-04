@@ -28,20 +28,23 @@ public:
 
     static NativeModuleLoader* GetInstance();
     void SetAppCodePath(const char *abilityPath);
-    bool Load(const char *fileName, const char *moduleName);
+    uint32_t Load(const char *moduleName, JSIValue exports);
     void UnloadAll();
 
 private:
     struct HandleNode : public MemoryHeap {
         void *handle = nullptr;
-        const jsi_module *module = nullptr;
+        char *moduleKey = nullptr;
         HandleNode *next = nullptr;
     };
 
     NativeModuleLoader() = default;
     ~NativeModuleLoader();
-    bool ResolveLibrary(const char *fileName, char *resolvedPath, size_t resolvedSize) const;
-    bool ResolveCandidate(const char *candidate, char *resolvedPath, size_t resolvedSize) const;
+    void *OpenLibrary(const char *moduleName) const;
+    uint32_t InitFromHandle(const HandleNode &node, const char *moduleName, JSIValue exports) const;
+    uint32_t InitLiteModule(void *handle, const char *name, JSIValue exports) const;
+    void UnloadModule(HandleNode *node) const;
+    bool ResolveCandidate(const char *directory, const char *candidate, char *resolvedPath, size_t resolvedSize) const;
 
     char *appCodePath_ = nullptr;
     HandleNode *handles_ = nullptr;
