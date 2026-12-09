@@ -142,12 +142,12 @@ jerry_value_t EvalSnapshotFromCache(const char *fullPath, bool isPreload)
     } else if (!isPreload) {
         viewModel = jerry_run_loaded_snapshot(cached);
         HILOG_INFO(HILOG_MODULE_ACE, "[ACE] Snapshot(run) err=%d %s", jerry_value_is_error(viewModel), fullPath);
-        // Do not MarkRun results produced during the preload phase: that run
-        // happens with JsAsyncWork disabled (isEnvInitialized_=false) and no
-        // render context, so its side effects are incomplete. On resume the
-        // script must run again from the cached bytecode (skip re-run would
-        // reuse a half-initialized app).
-        if (!g_phaseActive && !jerry_value_is_error(viewModel)) {
+        // RUN_AND_CACHE (review.md 8.3): the run result is cached for reuse.
+        // The phase gate is removed (mode 3 warm-up results are the cache);
+        // the error gate is mandatory: an error value must never be MarkRun,
+        // otherwise every later "skip re-run" returns the error and the page
+        // can never self-heal by re-running.
+        if (!jerry_value_is_error(viewModel)) {
             BytecodeCache::GetInstance()->MarkRun(fullPath, reinterpret_cast<void *>(
                 static_cast<uintptr_t>(viewModel)));
         }
@@ -171,12 +171,10 @@ jerry_value_t EvalSnapshotCacheMiss(const char *fullPath, const char *jsCode, ui
             viewModel = jerry_run_loaded_snapshot(bytecode);
             HILOG_INFO(HILOG_MODULE_ACE, "[ACE] Snap(miss,run) err=%d %s", jerry_value_is_error(viewModel),
                        fullPath);
-            // Preload-phase run is a warm-up only (JsAsyncWork rejected, no
-            // render context). Never MarkRun its result — including error
-            // results — so the resume path always re-runs from the cached
-            // bytecode with full side effects. This fixes: app.js top-level
-            // code not executed on resume.
-            if (!g_phaseActive && !jerry_value_is_error(viewModel)) {
+            // RUN_AND_CACHE (review.md 8.3): cache the run result so later
+            // visits take "skip re-run". Error values must never be cached
+            // (a cached error is returned forever with no self-heal re-run).
+            if (shouldCache && !jerry_value_is_error(viewModel)) {
                 BytecodeCache::GetInstance()->MarkRun(fullPath, reinterpret_cast<void *>(
                     static_cast<uintptr_t>(viewModel)));
             }
@@ -218,8 +216,12 @@ jerry_value_t EvalSourceFromCache(const char *fullPath, bool isPreload)
         viewModel = jerry_run(static_cast<jerry_value_t>(reinterpret_cast<uintptr_t>(cached)));
         HILOG_INFO(HILOG_MODULE_ACE, "[ACE] Source(run) err=%d undef=%d %s", jerry_value_is_error(viewModel),
                    jerry_value_is_undefined(viewModel), fullPath);
-        // Same as snapshot path: never MarkRun preload-phase warm-up results.
-        if (!g_phaseActive && !jerry_value_is_error(viewModel)) {
+        // RUN_AND_CACHE (review.md 8.3): the run result is cached for reuse.
+        // The phase gate is removed (mode 3 warm-up results are the cache);
+        // the error gate is mandatory: an error value must never be MarkRun,
+        // otherwise every later "skip re-run" returns the error and the page
+        // can never self-heal by re-running.
+        if (!jerry_value_is_error(viewModel)) {
             BytecodeCache::GetInstance()->MarkRun(fullPath, reinterpret_cast<void *>(
                 static_cast<uintptr_t>(viewModel)));
         }
@@ -249,8 +251,10 @@ jerry_value_t EvalSourceCacheMiss(const char *fullPath, size_t fullPathLength, c
         viewModel = jerry_run(retValue);
         HILOG_INFO(HILOG_MODULE_ACE, "[ACE] Source(miss,run) err=%d undef=%d %s", jerry_value_is_error(viewModel),
                    jerry_value_is_undefined(viewModel), fullPath);
-        // Same as snapshot path: never MarkRun preload-phase warm-up results.
-        if (!g_phaseActive && !jerry_value_is_error(viewModel)) {
+        // RUN_AND_CACHE (review.md 8.3): cache the run result so later visits
+        // take "skip re-run". Error values must never be cached (a cached
+        // error is returned forever with no self-heal re-run).
+        if (shouldCache && !jerry_value_is_error(viewModel)) {
             BytecodeCache::GetInstance()->MarkRun(fullPath, reinterpret_cast<void *>(
                 static_cast<uintptr_t>(viewModel)));
         }
@@ -422,6 +426,10 @@ public:
                 ace_free(appFilePath);
             }
         }
+        // RUN_AND_CACHE page results survive router destroy (OnPageRelease),
+        // but must not outlive the ability: the next session's "skip re-run"
+        // would return a model from a completed app lifecycle. Bytecode stays.
+        BytecodeCache::GetInstance()->ClearAllResults();
     }
 
     void OnBeforeRouterDelete() override
@@ -442,12 +450,25 @@ public:
                    jsPagePath != nullptr ? jsPagePath : "(null)",
                    pageFilePath != nullptr ? pageFilePath : "(null)");
         if (pageFilePath != nullptr) {
-            // jsPagePath may carry the opposite suffix (.bc/.js) of the actual
-            // cache key (EvaluateFile rewrites the suffix in place when the
-            // primary file is missing). Clear both variants, otherwise the
-            // entry survives with alreadyRun=true and the next visit
-            // "skip re-run" returns the stale viewModel of the destroyed page.
-            BytecodeCache::GetInstance()->ClearResultBothSuffixes(pageFilePath);
+            if (g_preloadMode != BC_PRELOAD_MODE_RUN_AND_CACHE) {
+                // jsPagePath may carry the opposite suffix (.bc/.js) of the actual
+                // cache key (EvaluateFile rewrites the suffix in place when the
+                // primary file is missing). Clear both variants, otherwise the
+                // entry survives with alreadyRun=true and the next visit
+                // "skip re-run" returns the stale viewModel of the destroyed page.
+                BytecodeCache::GetInstance()->ClearResultBothSuffixes(pageFilePath);
+            } else {
+                // RUN_AND_CACHE (review.md 8.3): the page run result survives
+                // router destroy so EVERY entry takes "skip re-run". MarkRun
+                // holds the cache's own acquired reference, and the next visit
+                // re-renders by re-invoking $render (the model does not own
+                // the freed component tree). Cross-session hygiene lives in
+                // OnCleanup (ClearAllResults).
+                // R19 (artinchip 14.txt) crashed on this reuse pattern in the
+                // pre-seam build — repeated enter/exit + memory pressure board
+                // testing is the hard gate for this behavior.
+                HILOG_INFO(HILOG_MODULE_ACE, "[ACE] RUN_AND_CACHE keeps page result %s", pageFilePath);
+            }
             ace_free(pageFilePath);
         }
     }

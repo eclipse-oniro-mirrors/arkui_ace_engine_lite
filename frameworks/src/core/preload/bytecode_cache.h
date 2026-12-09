@@ -207,6 +207,29 @@ public:
         ClearResult(path);
     }
 
+    /**
+     * Drop every cached run result (cachedResult + alreadyRun) while keeping
+     * the parsed bytecode entries. Called from OnCleanup: RUN_AND_CACHE page
+     * results survive router destroy and must not leak into the next app
+     * session. Idempotent: ClearResult nulls cachedResult, so entries
+     * already cleared (e.g. app.js) are not double-released.
+     */
+    void ClearAllResults()
+    {
+        int cleared = 0;
+        CacheEntry *current = head_;
+        while (current != nullptr) {
+            if (current->cachedResult != nullptr) {
+                jerry_release_value(static_cast<jerry_value_t>(reinterpret_cast<uintptr_t>(current->cachedResult)));
+                current->cachedResult = nullptr;
+                cleared++;
+            }
+            current->alreadyRun = false;
+            current = current->next;
+        }
+        HILOG_INFO(HILOG_MODULE_ACE, "[ACE] ClearAllResults: cleared %d run results", cleared);
+    }
+
 private:
     struct CacheEntry {
         char path[BC_CACHE_MAX_PATH_LEN];
