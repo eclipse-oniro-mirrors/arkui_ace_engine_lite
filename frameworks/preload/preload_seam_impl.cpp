@@ -25,6 +25,7 @@
 #include "js_app_environment.h"
 #include "js_fwk_common.h"
 #include "preload_module.h"
+#include "preload_resource.h"
 #include "preload_seam.h"
 #include "preload_task_adapter.h"
 #include "presets/render_module.h"
@@ -97,6 +98,15 @@ static void PreloadConfiguredPages(const char *abilityPath, const char *bundleNa
     for (int i = 0; i < appCfg->preloadPageCount; i++) {
         if (BytecodeCache::GetInstance()->IsFull()) {
             HILOG_INFO(HILOG_MODULE_ACE, "Preload: cache full, skip remaining pages\n");
+            break;
+        }
+        // FEAT-20260729-001 resource gating (memory only — the CPU gate is
+        // evaluated by the ability manager before the task is created):
+        // stop preloading further pages when available memory drops below
+        // the watermark. Pages already cached stay; the app task continues
+        // to suspend normally.
+        if (!PreloadResourceMemOk()) {
+            HILOG_INFO(HILOG_MODULE_ACE, "Preload: memory low, stop page preload\n");
             break;
         }
         char pageFileName[BC_CACHE_MAX_PATH_LEN];

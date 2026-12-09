@@ -51,6 +51,7 @@ lite_library("ace_preload") {
     if (ohos_kernel_type != "liteos_m") {
       sources += [
         "../src/core/preload/bytecode_cache_config.cpp",
+        "platform/linux/preload_resource_linux.cpp",
         "platform/linux/preload_task_adapter_linux.cpp",
       ]
     }

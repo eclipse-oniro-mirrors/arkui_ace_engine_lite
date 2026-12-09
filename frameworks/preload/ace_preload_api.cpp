@@ -15,6 +15,7 @@
 
 #include "ace_preload_api.h"
 #include "bytecode_cache_config.h"
+#include "preload_resource.h"
 #include "preload_task_adapter.h"
 #include "ace_log.h"
 
@@ -153,4 +154,9 @@ void AcePreloadUnregister(const char *bundleName)
 void AcePreloadCleanupAll(void)
 {
     PreloadTaskAdapterCleanupAll();
+}
+
+bool AcePreloadResourceOk(void)
+{
+    return PreloadResourceOk();
 }

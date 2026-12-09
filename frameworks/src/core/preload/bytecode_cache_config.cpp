@@ -142,6 +142,23 @@ static void ParseGlobalFields(cJSON *root)
     if (idleThresh != nullptr && cJSON_IsNumber(idleThresh)) {
         g_config.idleThreshold = idleThresh->valueint;
     }
+    cJSON *memWatermark = cJSON_GetObjectItem(root, "memWatermarkKB");
+    if (memWatermark != nullptr && cJSON_IsNumber(memWatermark)) {
+        g_config.memWatermarkKB = memWatermark->valueint;
+    }
+    if (g_config.memWatermarkKB < 0) {
+        g_config.memWatermarkKB = 0; /* negative would mean "always block" */
+    }
+    cJSON *cpuThreshold = cJSON_GetObjectItem(root, "cpuLoadThreshold");
+    if (cpuThreshold != nullptr && cJSON_IsNumber(cpuThreshold)) {
+        g_config.cpuLoadThreshold = cpuThreshold->valueint;
+    }
+    if (g_config.cpuLoadThreshold < 0) {
+        g_config.cpuLoadThreshold = 0;
+    }
+    if (g_config.cpuLoadThreshold > 100) {
+        g_config.cpuLoadThreshold = 100;
+    }
 }
 
 bool BCCacheConfigLoad()
@@ -163,6 +180,8 @@ bool BCCacheConfigLoad()
     g_config.staticHeapCount = BC_DEFAULT_STATIC_HEAP_COUNT;
     g_config.idleCheckInterval = BC_DEFAULT_IDLE_CHECK_INTERVAL;
     g_config.idleThreshold = BC_DEFAULT_IDLE_THRESHOLD;
+    g_config.memWatermarkKB = BC_DEFAULT_MEM_WATERMARK_KB;
+    g_config.cpuLoadThreshold = BC_DEFAULT_CPU_LOAD_THRESHOLD;
 
     cJSON *preloadApps = cJSON_GetObjectItem(root, "preloadApps");
     if (preloadApps != nullptr && cJSON_IsArray(preloadApps)) {

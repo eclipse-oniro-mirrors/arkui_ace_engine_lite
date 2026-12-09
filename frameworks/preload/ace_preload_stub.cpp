@@ -128,3 +128,11 @@ void AcePreloadUnregister(const char *bundleName)
 void AcePreloadCleanupAll(void)
 {
 }
+
+bool AcePreloadResourceOk(void)
+{
+    /* Disabled build: nothing is ever preloaded, so there is nothing to gate.
+     * Keeping the answer true (not false) means a caller that ignores the
+     * feature-gate cannot be wedged by the stub. */
+    return true;
+}

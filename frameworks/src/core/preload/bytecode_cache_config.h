@@ -50,6 +50,15 @@ extern "C" {
 #define BC_DEFAULT_IDLE_CHECK_INTERVAL 30
 #define BC_DEFAULT_IDLE_THRESHOLD 10
 
+/*
+ * FEAT-20260729-001 resource-gating defaults. memWatermarkKB is calibrated
+ * for the ipcamera Linux-visible RAM class (~116MB after the media mmz
+ * reservation): 32MB ≈ 1/4 of MemTotal. Set 0 in the config file to disable
+ * the corresponding dimension.
+ */
+#define BC_DEFAULT_MEM_WATERMARK_KB 32768
+#define BC_DEFAULT_CPU_LOAD_THRESHOLD 80
+
 typedef struct {
     /* App bundle name */
     char bundleName[BC_CACHE_MAX_NAME_LEN];
@@ -75,6 +84,15 @@ typedef struct {
     int idleCheckInterval;
     /* User idle threshold in seconds — user must be idle this long before idle preload triggers (default 10) */
     int idleThreshold;
+    /* FEAT-20260729-001: resource gating — defer preloading new apps while
+     * MemAvailable (/proc/meminfo, includes reclaimable caches) stays below
+     * this watermark, in KB. 0 disables the memory gate. */
+    int memWatermarkKB;
+    /* FEAT-20260729-001: resource gating — defer preloading new apps while
+     * the CPU busy ratio (aggregate first line of /proc/stat, differential
+     * between two idle checks) is above this threshold, in percent (1-100).
+     * 0 disables the CPU gate. */
+    int cpuLoadThreshold;
 } BCCacheConfig;
 
 const BCCacheConfig *BCCacheConfigGetInstance();

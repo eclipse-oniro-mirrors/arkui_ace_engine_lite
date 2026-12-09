@@ -316,8 +316,12 @@ if (ace_engine_lite_enable_app_preload) {
   #     one TU per kernel (the ability manager process does NOT link ace_lite
   #     on linux/liteos_a and carries its own copy from
   #     frameworks/preload/BUILD.gn; a liteos_m RAM backend is reserved);
+  #   - preload_resource_linux.cpp: mem/cpu resource gating for preload
+  #     (same one-TU-per-kernel duplication as the task adapter; the app
+  #     process uses the memory gate only, before each preloaded page);
   #   - preload_seam_impl.cpp: the seam implementation itself.
   ace_lite_sources += [
+    "$ACE_LITE_PATH/preload/platform/linux/preload_resource_linux.cpp",
     "$ACE_LITE_PATH/preload/platform/linux/preload_task_adapter_linux.cpp",
     "$ACE_LITE_PATH/preload/preload_module.cpp",
     "$ACE_LITE_PATH/preload/preload_seam_impl.cpp",

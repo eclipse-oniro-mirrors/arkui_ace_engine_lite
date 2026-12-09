@@ -165,6 +165,20 @@ void AcePreloadUnregister(const char *bundleName);
 void AcePreloadCleanupAll(void);
 
 /**
+ * @brief FEAT-20260729-001 resource gating: check whether system resources
+ *        currently allow starting a new preload. Returns false when
+ *        MemAvailable (/proc/meminfo) is below the configured memWatermarkKB
+ *        or the CPU busy ratio (/proc/stat, window = time since the previous
+ *        call) is above the configured cpuLoadThreshold — in that case the
+ *        idle check defers preloading until resources recover.
+ *        Both thresholds live in /etc/bytecode_cache_config.json; 0 disables
+ *        the corresponding dimension; a failed probe never blocks preloading.
+ *        The disabled build (stub) answers true — nothing preloads anyway.
+ * @return true when preloading may proceed.
+ */
+bool AcePreloadResourceOk(void);
+
+/**
  * @brief Check if the bytecode cache is full (no room for new entries).
  *        When full, PreloadManager should skip preloading new apps.
  *        Implementation in bytecode_cache.cpp (libace_lite).
