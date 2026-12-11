@@ -74,7 +74,7 @@ public:
 private:
     bool GenerateListItems(const JSValue descriptors, int16_t size);
     int16_t CalculateItemIndex(int16_t itemIndex) const;
-    JSValue GetElement(int16_t listItemsIndex, int16_t index, bool &isFor) const;
+    JSValue GetElement(int16_t listItemsIndex, int16_t index, bool &isFor, bool &isIfItem) const;
     bool AddForDescriptorToList(JSValue descriptorOrElement, int16_t listItemsIndex) const;
     void InsertItem(JSValue nativeElement, UIView *uiView);
     void DeleteItem(const UIView *uiView);

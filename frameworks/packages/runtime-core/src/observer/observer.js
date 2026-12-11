@@ -39,6 +39,13 @@ Observer.prototype._get = function() {
 };
 
 Observer.prototype.update = function() {
+  // prune the collected detach closures before re-collecting the dependencies:
+  // every re-evaluation against a REPLACED subject (e.g. this.info = {...} assigns
+  // a fresh object each tick) attaches again on the new subject's key set and
+  // appends a new closure, while the old closures keep the dead subject graphs
+  // reachable forever — an unbounded JS heap leak under periodic data pushes.
+  // Re-collection inside _get() re-establishes the live dependencies right after.
+  this.unsubscribe();
   const lastValue = this._lastValue;
   const nextValue = this._get();
   const context = this._ctx;

@@ -213,7 +213,8 @@ UIView *ListAdapter::GetView(UIView *inView, int16_t index)
     }
 
     bool isFor = false;
-    JSValue element = GetElement(listItemsIndex, index, isFor);
+    bool isIfItem = false;
+    JSValue element = GetElement(listItemsIndex, index, isFor, isIfItem);
     if (jerry_value_is_undefined(element)) {
         HILOG_ERROR(HILOG_MODULE_ACE, "List adapter: Failed to get element.");
         return nullptr;
@@ -229,17 +230,35 @@ UIView *ListAdapter::GetView(UIView *inView, int16_t index)
 
     if (isFor) {
         InsertItem(element, newView);
+    } else if (isIfItem) {
+        /*
+         * rtt38 fix: the if-descriptor path returns an OWNED reference from
+         * GetDescriptorRendered / RenderIfDescriptor (+1) which historically
+         * leaked once per list refresh and accumulated up to
+         * ERR_REF_COUNT_LIMIT (fatal 12, frozen cluster). Release it right
+         * after the view is extracted -- borrow semantics, exactly mirroring
+         * the framework's own "rendered" readers (AppendIfDescriptor /
+         * ReappendDescriptorOrElement: get, use, JSRelease).
+         * Do NOT pair-track this element: DeleteItem would dispatch to
+         * ReleaseDescriptorOrElement, whose ReleaseElement deletes the
+         * persistent component bound to the "rendered" element and blanks
+         * the item forever (v1 regression: "Failed to get view from js
+         * object"). With the borrow release the element ref count stays at
+         * the component's single handle.
+         */
+        jerry_release_value(element);
     }
     return newView;
 }
 
-JSValue ListAdapter::GetElement(int16_t listItemsIndex, int16_t index, bool &isFor) const
+JSValue ListAdapter::GetElement(int16_t listItemsIndex, int16_t index, bool &isFor, bool &isIfItem) const
 {
     JSValue element = UNDEFINED;
     JSValue descriptorOrElement = listItems_[listItemsIndex].descriptorOrElement;
     JSValue getterRetList = listItems_[listItemsIndex].getterRetList;
     int16_t startIndex = listItems_[listItemsIndex].startIndex;
     isFor = DescriptorUtils::IsForDescriptor(descriptorOrElement);
+    isIfItem = false;
     // if it is a for or for+if type list-item, we need create view dynamically.
     if (isFor) {
         // get render argument
@@ -281,6 +300,8 @@ JSValue ListAdapter::GetElement(int16_t listItemsIndex, int16_t index, bool &isF
         if (IS_UNDEFINED(element)) {
             element = DescriptorUtils::RenderIfDescriptor(descriptorOrElement);
         }
+        // rtt38 fix: mark the returned element as an owned reference for GetView borrow release
+        isIfItem = true;
     } else { // if it is a common list-item
         element = descriptorOrElement;
     }

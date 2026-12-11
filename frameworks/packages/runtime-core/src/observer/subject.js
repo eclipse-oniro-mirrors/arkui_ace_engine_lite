@@ -24,6 +24,10 @@ import {
  * Subject constructor
  * @param {any} target the target object to be observed
  */
+// notify snapshot scratch (see Subject.prototype.notify)
+const notifyScratch = [];
+let notifyScratchLength = 0;
+
 export function Subject(target) {
   const subject = this;
   subject._hijacking = true;
@@ -77,7 +81,22 @@ Subject.prototype.notify = function(key) {
   ) {
     return void 0;
   }
-  this._obsMap[key].forEach(observer => observer.update());
+  // iterate a snapshot of the observer set: Observer.update unsubscribes before
+  // re-collecting its dependencies, so the live set gains entries while we are
+  // iterating it (Set.forEach would revisit them and never terminate).
+  // The snapshot reuses one module-level scratch array with per-recursion cursors
+  // (nested notify calls use their own [base, end) segment), so a notify performs
+  // zero allocations — per-notify array/closure churn fragments the jerry heap
+  // under high-frequency data updates.
+  const base = notifyScratchLength;
+  const collect = (observer) => {
+    notifyScratch[notifyScratchLength++] = observer;
+  };
+  this._obsMap[key].forEach(collect);
+  for (let i = base; i < notifyScratchLength; i++) {
+    notifyScratch[i].update();
+  }
+  notifyScratchLength = base;
   return void 1;
 };
 

@@ -17,6 +17,7 @@
 
 #include "js_page_state_machine.h"
 #include "non_copyable.h"
+#include "async_task_manager.h"
 #ifdef ENABLE_PAGE_TRANSITION_EFFECT
 #include "page_transition.h"
 #endif
@@ -36,6 +37,13 @@ public:
 
     ~Router()
     {
+        // Cancel the pending async page switching task first, before any
+        // StateMachine is destructed: a pending ReplaceAsync/PushAsync/
+        // BackAsync would run later and touch members of this freed Router.
+        if (taskID_ != DISPATCH_FAILURE) {
+            AsyncTaskManager::GetInstance().Cancel(taskID_);
+            taskID_ = DISPATCH_FAILURE;
+        }
 #ifdef ENABLE_PAGE_TRANSITION_EFFECT
         // stop the running transition first, otherwise AnimatorManager keeps driving freed views
         FinishTransition();
@@ -43,6 +51,11 @@ public:
 #endif
         if (currentSm_ != nullptr) {
             delete currentSm_;
+        }
+        // newSm_ may be alive when the Router is destroyed in the middle of
+        // an async page replacement; delete it to prevent a leak.
+        if (newSm_ != nullptr) {
+            delete newSm_;
         }
     }
     jerry_value_t Replace(jerry_value_t object, bool async = true);
