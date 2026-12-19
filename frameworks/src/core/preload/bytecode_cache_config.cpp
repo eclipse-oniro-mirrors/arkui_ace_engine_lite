@@ -119,14 +119,6 @@ static bool ParsePreloadApp(cJSON *appObj, PreloadAppConfig *appCfg)
 
 static void ParseGlobalFields(cJSON *root)
 {
-    cJSON *heapMode = cJSON_GetObjectItem(root, "heapMode");
-    if (heapMode != nullptr && cJSON_IsNumber(heapMode)) {
-        g_config.heapMode = heapMode->valueint;
-    }
-    cJSON *staticCount = cJSON_GetObjectItem(root, "staticHeapCount");
-    if (staticCount != nullptr && cJSON_IsNumber(staticCount)) {
-        g_config.staticHeapCount = staticCount->valueint;
-    }
     cJSON *maxPages = cJSON_GetObjectItem(root, "maxCachedPages");
     if (maxPages != nullptr && cJSON_IsNumber(maxPages)) {
         g_config.maxCachedPages = maxPages->valueint;
@@ -137,10 +129,6 @@ static void ParseGlobalFields(cJSON *root)
     cJSON *idleInterval = cJSON_GetObjectItem(root, "idleCheckInterval");
     if (idleInterval != nullptr && cJSON_IsNumber(idleInterval)) {
         g_config.idleCheckInterval = idleInterval->valueint;
-    }
-    cJSON *idleThresh = cJSON_GetObjectItem(root, "idleThreshold");
-    if (idleThresh != nullptr && cJSON_IsNumber(idleThresh)) {
-        g_config.idleThreshold = idleThresh->valueint;
     }
     cJSON *memWatermark = cJSON_GetObjectItem(root, "memWatermarkKB");
     if (memWatermark != nullptr && cJSON_IsNumber(memWatermark)) {
@@ -176,10 +164,7 @@ bool BCCacheConfigLoad()
     if (g_config.maxCachedPages > BC_CACHE_MAX_PAGES) {
         g_config.maxCachedPages = BC_CACHE_MAX_PAGES;
     }
-    g_config.heapMode = BC_DEFAULT_HEAP_MODE;
-    g_config.staticHeapCount = BC_DEFAULT_STATIC_HEAP_COUNT;
     g_config.idleCheckInterval = BC_DEFAULT_IDLE_CHECK_INTERVAL;
-    g_config.idleThreshold = BC_DEFAULT_IDLE_THRESHOLD;
     g_config.memWatermarkKB = BC_DEFAULT_MEM_WATERMARK_KB;
     g_config.cpuLoadThreshold = BC_DEFAULT_CPU_LOAD_THRESHOLD;
 

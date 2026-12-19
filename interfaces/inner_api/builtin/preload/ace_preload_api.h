@@ -63,32 +63,6 @@ const char *AcePreloadGetTargetAt(int index);
 int AcePreloadGetIdleInterval(void);
 
 /**
- * @brief Get idle threshold (seconds) from config.
- *        User must be idle for this duration before preload triggers.
- * @return threshold in seconds (default 10).
- */
-int AcePreloadGetIdleThreshold(void);
-
-/**
- * @brief Get heap mode from config (build-time hint only).
- *        1=all static, 2=mixed (first N static, rest dynamic), 3=all dynamic.
- *        Note: This is a READ-ONLY hint from config file.
- *        Actual JERRY_SYSTEM_ALLOCATOR is determined at BUILD TIME
- *        in third_party/jerryscript/engine.gni.
- *        The config value is for documentation and build script reference only.
- * @return heap mode (default 2).
- */
-int AcePreloadGetHeapMode(void);
-
-/**
- * @brief Get static heap count from config (build-time hint only).
- *        In mixed mode (heapMode=2), first N apps use static heap.
- *        Note: This is a READ-ONLY hint. Runtime cannot switch heap allocator.
- * @return static heap count (default 1).
- */
-int AcePreloadGetStaticHeapCount(void);
-
-/**
  * @brief Get number of preload page paths for the given app.
  * @param bundleName The bundle name to look up.
  * @return page count (default 0).

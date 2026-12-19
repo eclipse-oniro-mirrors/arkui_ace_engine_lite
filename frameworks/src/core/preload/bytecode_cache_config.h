@@ -45,10 +45,7 @@ extern "C" {
  * answer with exactly these values).
  */
 #define BC_DEFAULT_MAX_CACHED_PAGES 3
-#define BC_DEFAULT_HEAP_MODE 2
-#define BC_DEFAULT_STATIC_HEAP_COUNT 1
 #define BC_DEFAULT_IDLE_CHECK_INTERVAL 30
-#define BC_DEFAULT_IDLE_THRESHOLD 10
 
 /*
  * resource-gating defaults. memWatermarkKB is calibrated
@@ -73,17 +70,10 @@ typedef struct {
     /* Preload app configurations (merged targetApps + preloadPages + preloadMode) */
     PreloadAppConfig preloadApps[BC_CACHE_MAX_TARGETS];
     int preloadAppCount;
-    /* Heap allocation mode: 1=all static, 2=mixed, 3=all dynamic (build-time hint) */
-    int heapMode;
-    /* In mixed mode (heapMode=2), first N apps use static heap.
-     * Build-time hint only, same limitation as heapMode. */
-    int staticHeapCount;
-    /* Max cached pages for LRU eviction (must not exceed BC_CACHE_MAX_TARGETS) */
+    /* Max cached pages for LRU eviction (must not exceed BC_CACHE_MAX_PAGES) */
     int maxCachedPages;
     /* Idle detection timer interval in seconds (default 30) */
     int idleCheckInterval;
-    /* User idle threshold in seconds — user must be idle this long before idle preload triggers (default 10) */
-    int idleThreshold;
     /* resource gating — defer preloading new apps while
      * MemAvailable (/proc/meminfo, includes reclaimable caches) stays below
      * this watermark, in KB. 0 disables the memory gate. */

@@ -52,21 +52,6 @@ int AcePreloadGetIdleInterval(void)
     return BC_DEFAULT_IDLE_CHECK_INTERVAL;
 }
 
-int AcePreloadGetIdleThreshold(void)
-{
-    return BC_DEFAULT_IDLE_THRESHOLD;
-}
-
-int AcePreloadGetHeapMode(void)
-{
-    return BC_DEFAULT_HEAP_MODE;
-}
-
-int AcePreloadGetStaticHeapCount(void)
-{
-    return BC_DEFAULT_STATIC_HEAP_COUNT;
-}
-
 int AcePreloadGetPageCount(const char *bundleName)
 {
     (void)bundleName;

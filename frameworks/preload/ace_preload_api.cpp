@@ -33,13 +33,8 @@ bool AcePreloadInit(void)
     // when ACE initializes (app process), not here.
     // This is because libace_preload.so must not depend on libace_lite.so
     // to avoid load-order issues during early boot.
-    HILOG_INFO(HILOG_MODULE_ACE, "AcePreloadInit: apps=%d, maxCachedPages=%d, idleInterval=%ds, idleThreshold=%ds",
-               cfg->preloadAppCount, cfg->maxCachedPages, cfg->idleCheckInterval, cfg->idleThreshold);
-    /* heapMode and staticHeapCount are build-time hints only.
-     * Actual JERRY_SYSTEM_ALLOCATOR is set in engine.gni at build time.
-     * Log for reference; no runtime action. */
-    HILOG_INFO(HILOG_MODULE_ACE, "heapMode=%d (build-time hint), staticHeapCount=%d (build-time hint)",
-               cfg->heapMode, cfg->staticHeapCount);
+    HILOG_INFO(HILOG_MODULE_ACE, "AcePreloadInit: apps=%d, maxCachedPages=%d, idleInterval=%ds",
+               cfg->preloadAppCount, cfg->maxCachedPages, cfg->idleCheckInterval);
     return true;
 }
 
@@ -62,24 +57,6 @@ int AcePreloadGetIdleInterval(void)
 {
     const BCCacheConfig *cfg = BCCacheConfigGetInstance();
     return (cfg != nullptr && cfg->idleCheckInterval > 0) ? cfg->idleCheckInterval : BC_DEFAULT_IDLE_CHECK_INTERVAL;
-}
-
-int AcePreloadGetIdleThreshold(void)
-{
-    const BCCacheConfig *cfg = BCCacheConfigGetInstance();
-    return (cfg != nullptr && cfg->idleThreshold > 0) ? cfg->idleThreshold : BC_DEFAULT_IDLE_THRESHOLD;
-}
-
-int AcePreloadGetHeapMode(void)
-{
-    const BCCacheConfig *cfg = BCCacheConfigGetInstance();
-    return (cfg != nullptr && cfg->heapMode > 0) ? cfg->heapMode : BC_DEFAULT_HEAP_MODE;
-}
-
-int AcePreloadGetStaticHeapCount(void)
-{
-    const BCCacheConfig *cfg = BCCacheConfigGetInstance();
-    return (cfg != nullptr && cfg->staticHeapCount > 0) ? cfg->staticHeapCount : BC_DEFAULT_STATIC_HEAP_COUNT;
 }
 
 int AcePreloadGetPageCount(const char *bundleName)
