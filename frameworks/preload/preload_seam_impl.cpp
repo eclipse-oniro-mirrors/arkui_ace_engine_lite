@@ -314,6 +314,14 @@ public:
         const bool isPreload = g_pendingPreloadLaunch;
         g_pendingPreloadLaunch = false;
         if (!isPreload) {
+            // A normal launch must not inherit the previous preload's state:
+            // OnPageRelease keys on g_preloadMode and OnModelReady on
+            // g_phaseActive — a residue from an earlier preload launch in
+            // this process would misroute both (a normal app would keep
+            // RUN_AND_CACHE results of destroyed pages, or be misread as a
+            // preload launch and re-evaluated).
+            g_phaseActive = false;
+            g_preloadMode = BC_PRELOAD_MODE_APP_ONLY;
             return false;
         }
         g_phaseActive = true;
@@ -414,8 +422,17 @@ public:
 
     void OnEngineCleanup() override
     {
+        // Release the captured styleSheet while the engine is still alive:
+        // SaveStyleSheet resets it after every eval, but an interrupted eval
+        // can leave it acquired — a stale handle must not survive into the
+        // next engine generation (InitStyleSheet would release a dangling value).
+        RenderModule::ResetLastStyleSheet();
         BytecodeCache::GetInstance()->Clear();
         g_engineInitialized = false;
+        // Same hygiene for the launch state machine: no residue may survive
+        // into the next engine generation either.
+        g_phaseActive = false;
+        g_preloadMode = BC_PRELOAD_MODE_APP_ONLY;
     }
 
     void OnCleanup() override

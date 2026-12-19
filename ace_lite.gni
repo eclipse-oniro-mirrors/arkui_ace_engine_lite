@@ -34,6 +34,9 @@ declare_args() {
   #   arkui/ace_engine_lite features: [ "ace_engine_lite_enable_app_preload = true" ]
   # When ON, frameworks/preload/preload_seam_impl.cpp is compiled instead and
   # implements the whole preload pipeline behind the PreloadSeam interface.
+  # Linux-family kernels only: the file backends read /proc and use pthreads,
+  # and the liteos_m RAM backend is reserved but not implemented (guarded by
+  # the assert in the ON block below).
   ace_engine_lite_enable_app_preload = false
 }
 
@@ -305,6 +308,11 @@ ace_lite_sources = [
 #     is no longer compiled: the disabled profile has no PreloadSeam::Get()
 #     call sites left to serve).
 if (ace_engine_lite_enable_app_preload) {
+  # The feature has no liteos_m backend: the linux task adapter #errors under
+  # __LITEOS_M__ and the resource gate reads /proc. Fail at gen time with a
+  # clear message instead of deep in the ninja compile step.
+  assert(ohos_kernel_type != "liteos_m",
+         "ace_engine_lite_enable_app_preload requires a linux-family kernel; the liteos_m RAM backend is reserved but not implemented")
   ace_lite_include_dirs += [
     "$ACE_LITE_PATH/preload",
     "$ACE_LITE_PATH/src/core/preload",

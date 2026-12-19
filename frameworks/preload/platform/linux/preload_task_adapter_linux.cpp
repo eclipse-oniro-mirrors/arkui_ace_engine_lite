@@ -49,8 +49,42 @@ build platform/liteos_m/preload_task_adapter_liteos_m.cpp instead"
 #define RESUME_PROBE_RETRIES 10
 #define RESUME_PROBE_INTERVAL_US 50000
 
+/**
+ * Bundle names become file names under PRELOAD_STATE_DIR (state files and
+ * resume FIFOs), so anything that could escape that directory is rejected
+ * here — no separators, no traversal, strict allow-list. This is the single
+ * chokepoint for every adapter entry on both processes (the ability manager
+ * consumes the bundle name straight from the StartAbility IPC want); a
+ * rejected name yields an empty path and every open/mkfifo/remove below
+ * fails on it (fail closed, same as the existing overflow behavior).
+ */
+static bool IsValidBundleName(const char *bundleName)
+{
+    if (bundleName == nullptr || bundleName[0] == '\0') {
+        return false;
+    }
+    // Leave room for the directory, the '/', the longest suffix and the NUL.
+    if (strlen(bundleName) >= PRELOAD_PROTOCOL_PATH_MAX - sizeof(PRELOAD_STATE_DIR) -
+                                 sizeof(PRELOAD_STATE_FILE_SUFFIX)) {
+        return false;
+    }
+    for (const char *p = bundleName; *p != '\0'; p++) {
+        char c = *p;
+        bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                       (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+        if (!allowed) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static void GetStateFilePath(char *buf, int bufSize, const char *bundleName)
 {
+    if (!IsValidBundleName(bundleName)) {
+        buf[0] = '\0';
+        return;
+    }
     if (snprintf_s(buf, bufSize, bufSize, "%s/%s%s", PRELOAD_STATE_DIR, bundleName,
                    PRELOAD_STATE_FILE_SUFFIX) < 0) {
         buf[0] = '\0';
@@ -59,6 +93,10 @@ static void GetStateFilePath(char *buf, int bufSize, const char *bundleName)
 
 static void GetFifoPath(char *buf, int bufSize, const char *bundleName)
 {
+    if (!IsValidBundleName(bundleName)) {
+        buf[0] = '\0';
+        return;
+    }
     if (snprintf_s(buf, bufSize, bufSize, "%s/%s%s", PRELOAD_STATE_DIR, bundleName,
                    PRELOAD_FIFO_FILE_SUFFIX) < 0) {
         buf[0] = '\0';
