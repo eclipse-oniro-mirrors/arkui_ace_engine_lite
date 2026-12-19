@@ -58,6 +58,60 @@ static void DumpNativeMemoryUsage()
     HILOG_DEBUG(HILOG_MODULE_ACE, "available free size: %{public}d", memInfo.freeSize);
 #endif // OHOS_ACELITE_PRODUCT_WATCH
 }
+
+/**
+ * Entry guards of Launch: not-yet-launched instance plus non-empty path and
+ * bundle name. Logs verbatim (WARN for re-entry, ERROR with the upstream
+ * error codes for invalid inputs) and keeps the upstream check order.
+ */
+static bool CanLaunch(void *abilityImpl, const char * const abilityPath, const char * const bundleName)
+{
+    if (abilityImpl != nullptr) {
+        HILOG_WARN(HILOG_MODULE_ACE, "Launch only can be triggered once");
+        return false;
+    }
+    if ((abilityPath == nullptr) || (strlen(abilityPath) == 0)) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "invalid app path");
+        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_APP_PATH);
+        return false;
+    }
+    if ((bundleName == nullptr) || (strlen(bundleName) == 0)) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "invalid bundle name");
+        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_BUNDLE_NAME);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Wires the async work plumbing and the module manager before the ability
+ * impl is created (upstream sequence, moved verbatim from Launch).
+ */
+static void PrepareLaunchRuntime()
+{
+#if (MOCK_JS_ASYNC_WORK != 1)
+    JsAsyncWork::SetFatalHandleFunc(FatalHandler::IsErrorHittedWrapper, FatalHandler::IsAppExitingWrapper);
+#endif
+#if (defined(__LINUX__) || defined(__LITEOS_A__))
+    JsAsyncWork::SetPostUITaskFunc(AceAbility::PostUITask);
+#endif
+    ModuleManager::GetInstance()->SetBundleNameGetter(JSAbility::GetPackageName);
+    DumpNativeMemoryUsage();
+}
+
+/**
+ * Delivers the Create lifecycle call for the just-initialized impl (the
+ * multi-task variant carries no page routing info).
+ */
+static void DeliverLaunchCreate(JSAbilityImpl *jsAbilityImpl, const char * const pageInfo)
+{
+#ifdef _MINI_MULTI_TASKS_
+    jsAbilityImpl->DeliverCreate();
+#else
+    jsAbilityImpl->DeliverCreate(pageInfo);
+#endif
+}
+
 #ifdef ENABLE_PRELOAD_APP // app preload
 
 // preload seam — a normal launch takes the render tick
@@ -110,40 +164,18 @@ JSAbility::~JSAbility()
 void JSAbility::Launch(const char * const abilityPath, const char * const bundleName, uint16_t token,
                        const char *pageInfo)
 {
-    if (jsAbilityImpl_ != nullptr) {
-        HILOG_WARN(HILOG_MODULE_ACE, "Launch only can be triggered once");
-        return;
-    }
-
-    if ((abilityPath == nullptr) || (strlen(abilityPath) == 0)) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "invalid app path");
-        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_APP_PATH);
-        return;
-    }
-
-    if ((bundleName == nullptr) || (strlen(bundleName) == 0)) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "invalid bundle name");
-        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_BUNDLE_NAME);
+    if (!CanLaunch(jsAbilityImpl_, abilityPath, bundleName)) {
         return;
     }
 
     HILOG_INFO(HILOG_MODULE_ACE, "LIFECYCLE: JS Ability is launching");
 #ifdef ENABLE_PRELOAD_APP // app preload
-    // preload seam — one decision for the whole launch group:
-    // a preload launch yields the render tick and the async env status until the
-    // suspended task is resumed (the feature implementation also resets the
-    // stale exiting flag here); the default answer keeps the upstream sequence
+    // preload seam — one decision for the whole launch group: a preload launch
+    // yields the render tick/async env until resume (also resets the exiting flag)
     const bool isPreload = PreloadSeam::Get()->OnLaunchBegin(abilityPath, bundleName, token);
 #endif
 
-#if (MOCK_JS_ASYNC_WORK != 1)
-    JsAsyncWork::SetFatalHandleFunc(FatalHandler::IsErrorHittedWrapper, FatalHandler::IsAppExitingWrapper);
-#endif
-#if (defined(__LINUX__) || defined(__LITEOS_A__))
-    JsAsyncWork::SetPostUITaskFunc(AceAbility::PostUITask);
-#endif
-    ModuleManager::GetInstance()->SetBundleNameGetter(JSAbility::GetPackageName);
-    DumpNativeMemoryUsage();
+    PrepareLaunchRuntime();
     jsAbilityImpl_ = new JSAbilityImpl();
     if (jsAbilityImpl_ == nullptr) {
         HILOG_ERROR(HILOG_MODULE_ACE, "Create JSAbilityRuntime failed");
@@ -174,11 +206,7 @@ void JSAbility::Launch(const char * const abilityPath, const char * const bundle
 #endif
     ACE_EVENT_PRINT(MT_ACE_FWK_LAUNCHING, 0);
     FatalHandler::GetInstance().RegisterFatalHandler(this);
-#ifdef _MINI_MULTI_TASKS_
-    jsAbilityImpl->DeliverCreate();
-#else
-    jsAbilityImpl->DeliverCreate(pageInfo);
-#endif
+    DeliverLaunchCreate(jsAbilityImpl, pageInfo);
     ProductAdapter::UpdateDefaultFont();
     STOP_TRACING();
     OUTPUT_TRACE();
