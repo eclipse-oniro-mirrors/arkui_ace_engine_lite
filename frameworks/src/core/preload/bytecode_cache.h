@@ -30,7 +30,7 @@ namespace OHOS {
 namespace ACELite {
 
 /**
- * FEAT-20260729-001: LRU bytecode cache for the app preload + page re-entry
+ * LRU bytecode cache for the app preload + page re-entry
  * speed-up. Pure data structure layer (L1): always compiled, contains no
  * feature switch macro. Behavioral owners (when to Put / MarkRun / Clear)
  * live in the preload feature layer.
@@ -73,7 +73,11 @@ public:
             ACE_FREE(existing);
             count_--;
         }
-        while (count_ >= maxSize_) {
+        // count_ > 0 guard: with a degenerate maxSize_ of 0 the plain
+        // "count_ >= maxSize_" condition is never false and EvictTail()
+        // is a no-op on the empty list — the loop would spin forever.
+        // The guard lets it always drain to the exit condition instead.
+        while (count_ > 0 && count_ >= maxSize_) {
             EvictTail();
         }
         CacheEntry *entry = static_cast<CacheEntry *>(ace_malloc(sizeof(CacheEntry)));
@@ -111,7 +115,17 @@ public:
 
     void SetMaxSize(uint8_t size)
     {
-        maxSize_ = size;
+        // A capacity of 0 is clamped to 1: with maxSize_ == 0 the eviction
+        // loop in Put() can never satisfy "count_ >= maxSize_" being false
+        // (count_ >= 0 always holds) while EvictTail() no-ops on the empty
+        // list — Put() would spin forever on the next insert.
+        maxSize_ = (size == 0) ? 1 : size;
+        // Shrinking below the current entry count evicts eagerly, so the
+        // invariant count_ < maxSize_ (IsFull() == false) holds right away
+        // instead of only after the next Put().
+        while (count_ >= maxSize_) {
+            EvictTail();
+        }
     }
 
     bool IsFull() const
@@ -182,7 +196,7 @@ public:
         entry->alreadyRun = false;
     }
     /**
-     * FEAT-20260729-001 fix: EvaluateFile rewrites the suffix (.bc<->.js) in place
+     * EvaluateFile rewrites the suffix (.bc<->.js) in place
      * inside the caller's path buffer when the primary file is missing, so the cache
      * key recorded at Eval time may use the opposite suffix of jsPagePath_. Clear
      * both variants so the stale cachedResult of a destroyed page is always released.

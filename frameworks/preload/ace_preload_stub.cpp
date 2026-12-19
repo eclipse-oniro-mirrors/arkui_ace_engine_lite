@@ -17,7 +17,7 @@
 #include "bytecode_cache_config.h"
 
 /**
- * FEAT-20260729-001: disabled-build implementation of the ACE preload API.
+ * disabled-build implementation of the ACE preload API.
  *
  * Selected at BUILD time (frameworks/preload/BUILD.gn) when
  * ace_engine_lite_enable_app_preload is false. Every entry is

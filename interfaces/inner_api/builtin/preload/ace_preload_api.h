@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 /**
- * FEAT-20260729-001: ACE preload API for ability_lite.
+ * ACE preload API for ability_lite.
  *
  * Design:
  * - ability_lite calls AcePreloadInit() at boot to load config
@@ -143,11 +143,15 @@ bool AcePreloadRegister(const char *bundleName);
 
 /**
  * @brief Set/clear the "preload launching" flag.
- *        PreloadManager sets it true before calling StartAbility (to create the
- *        preload task), and clears it after. Hook #1 (StartAbility resume
- *        fast-path) checks this to skip the resume for the preload's OWN
- *        StartAbility (which would otherwise deadlock: resume-waits-for-suspend
+ *        Reserved for the single-process (LiteOS-M) variant: there the
+ *        preload's own StartAbility goes through the same launch entry as
+ *        user clicks, so the flag tells that entry to skip the resume
+ *        fast-path (which would otherwise deadlock: resume-waits-for-suspend
  *        that never happens because the resume intercepted the create).
+ *        Unwired on the Linux path — the preload task is created through
+ *        AbilityWorker::StartAbilityForPreload, which runs the start task
+ *        directly and never passes through the hook, so the flag has no
+ *        caller there.
  */
 void AcePreloadSetLaunching(bool launching);
 bool AcePreloadIsLaunching(void);
@@ -165,7 +169,7 @@ void AcePreloadUnregister(const char *bundleName);
 void AcePreloadCleanupAll(void);
 
 /**
- * @brief FEAT-20260729-001 resource gating: check whether system resources
+ * @brief resource gating: check whether system resources
  *        currently allow starting a new preload. Returns false when
  *        MemAvailable (/proc/meminfo) is below the configured memWatermarkKB
  *        or the CPU busy ratio (/proc/stat, window = time since the previous

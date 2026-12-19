@@ -24,7 +24,6 @@
 #include "js_app_context.h"
 #include "js_app_environment.h"
 #include "js_fwk_common.h"
-#include "preload_module.h"
 #include "preload_resource.h"
 #include "preload_seam.h"
 #include "preload_task_adapter.h"
@@ -85,7 +84,7 @@ void RestoreStyleSheet(jerry_value_t viewModel)
     jerry_release_value(styleSheet);
 }
 
-// FEAT-20260729-001: preload the configured pages of the app (mode >=
+// preload the configured pages of the app (mode >=
 // WITH_PAGES) into the bytecode cache, before the task suspends.
 static void PreloadConfiguredPages(const char *abilityPath, const char *bundleName, int preloadMode)
 {
@@ -100,7 +99,7 @@ static void PreloadConfiguredPages(const char *abilityPath, const char *bundleNa
             HILOG_INFO(HILOG_MODULE_ACE, "Preload: cache full, skip remaining pages\n");
             break;
         }
-        // FEAT-20260729-001 resource gating (memory only — the CPU gate is
+        // resource gating (memory only — the CPU gate is
         // evaluated by the ability manager before the task is created):
         // stop preloading further pages when available memory drops below
         // the watermark. Pages already cached stay; the app task continues
@@ -291,9 +290,17 @@ public:
     PreloadSeamImpl() = default;
     ~PreloadSeamImpl() override = default;
 
-    void OnAbilityStart(const char *wantData) override
+    void OnAbilityStart(const char *wantData, uint16_t dataLength) override
     {
-        g_pendingPreloadLaunch = (wantData != nullptr) && (strcmp(wantData, PRELOAD_WANT_DATA_MAGIC) == 0);
+        // Want.data is a raw (bytes, length) buffer with no NUL guarantee,
+        // so the marker is matched with an exact-length memcmp instead of
+        // strcmp (which could run past the buffer). The expected length is
+        // sizeof(magic) — the string including its terminating NUL — which
+        // is exactly what the ability-manager side sends (strlen + 1). This
+        // also rejects payloads that merely start with the marker.
+        const uint16_t magicLen = static_cast<uint16_t>(sizeof(PRELOAD_WANT_DATA_MAGIC));
+        g_pendingPreloadLaunch = (wantData != nullptr) && (dataLength == magicLen) &&
+                                 (memcmp(wantData, PRELOAD_WANT_DATA_MAGIC, dataLength) == 0);
     }
 
     bool OnLaunchBegin(const char *abilityPath, const char *bundleName, uint16_t token) override
@@ -409,11 +416,6 @@ public:
     {
         BytecodeCache::GetInstance()->Clear();
         g_engineInitialized = false;
-    }
-
-    void OnLoadModules() override
-    {
-        PreloadModule::Load();
     }
 
     void OnCleanup() override

@@ -28,7 +28,9 @@
 #include "js_app_environment.h"
 #include "js_profiler.h"
 #include "platform_adapter.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
 #include "preload_seam.h"
+#endif
 #include "product_adapter.h"
 #include "securec.h"
 #include "string_util.h"
@@ -102,17 +104,22 @@ jerry_value_t JsAppContext::Eval(char *fullPath, size_t fullPathLength, bool isA
 
     START_TRACING(PAGE_CODE_EVAL);
     jerry_value_t viewModel = UNDEFINED;
+#ifdef ENABLE_PRELOAD_APP // app preload
     if (isSnapshotMode) {
         CheckSnapshotVersion(jsCode, contentLength);
     }
     jerry_value_t intercepted = UNDEFINED;
-    // FEAT-20260729-001: preload seam — the feature may serve this eval from the
+    // preload seam — the feature may serve this eval from the
     // bytecode cache (or only generate bytecode during the preload phase); the
     // default answer keeps the original snapshot/source execution intact
     if (PreloadSeam::Get()->ResolveEval(fullPath, jsCode, contentLength, isAppEval, isSnapshotMode,
                                         &intercepted)) {
         viewModel = intercepted;
     } else if (isSnapshotMode) {
+#else
+    if (isSnapshotMode) {
+        CheckSnapshotVersion(jsCode, contentLength);
+#endif
         const uint32_t *snapshotContent = reinterpret_cast<const uint32_t *>(jsCode);
         viewModel = jerry_exec_snapshot(snapshotContent, contentLength, 0, 1);
     } else {

@@ -23,7 +23,7 @@ namespace OHOS {
 namespace ACELite {
 
 /**
- * FEAT-20260729-001: app preload seam (Null-Object pattern).
+ * app preload seam (Null-Object pattern).
  *
  * The core framework files never know whether the app preload feature is
  * compiled in: every integration point of the launch / eval / cleanup
@@ -56,11 +56,14 @@ public:
     /**
      * Called when the ability framework starts the JS ability. The feature
      * implementation parses the launch marker out of Want.data ("preload");
-     * it must tolerate any payload including nullptr.
+     * it must tolerate any payload including nullptr. Want.data is a raw
+     * (bytes, dataLength) buffer with no NUL-termination guarantee, so the
+     * length is passed along and implementations must compare with bounds.
      */
-    virtual void OnAbilityStart(const char *wantData)
+    virtual void OnAbilityStart(const char *wantData, uint16_t dataLength)
     {
         (void)wantData;
+        (void)dataLength;
     }
 
     /**
@@ -146,12 +149,6 @@ public:
      * is still usable, so cached jerry values can be released properly.
      */
     virtual void OnEngineCleanup() {}
-
-    /**
-     * Called while the built-in JS modules are being registered, allowing
-     * the feature to register its own module (e.g. $app.preloadPage).
-     */
-    virtual void OnLoadModules() {}
 
     // --------------------------- ability cleanup --------------------------
 

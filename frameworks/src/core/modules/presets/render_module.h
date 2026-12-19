@@ -44,15 +44,16 @@ public:
         RenderModule renderModule;
         renderModule.Init();
     }
-
+#ifdef ENABLE_PRELOAD_APP // app preload
     /*
-     * FEAT-20260729-001: capture styleSheet during jerry_run (ViewModel constructor
+     * capture styleSheet during jerry_run (ViewModel constructor
      * calls initStyleSheet). After jerry_run returns, the preload feature layer
      * saves $styleSheet on the viewModel for later restoration when skip re-run
      * (GetCachedResult) is used. ResetLastStyleSheet releases the captured value.
      */
     static jerry_value_t GetLastStyleSheet();
     static void ResetLastStyleSheet();
+#endif
 
 private:
     static jerry_value_t

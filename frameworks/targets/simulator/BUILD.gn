@@ -70,6 +70,13 @@ if (os_level == "standard") {
     if (ability_lite_enable_ohos_appexecfwk_feature_ability == true) {
       defines += [ "ABILITY_WINDOW_SUPPORT" ]
     }
+
+    # mirror the product gate for the simulator target:
+    # it compiles ace_lite_sources (which carry the preload feature TUs
+    # when the flag is on) plus its own copy of jsi.cpp.
+    if (ace_engine_lite_enable_app_preload) {
+      defines += [ "ENABLE_PRELOAD_APP" ]
+    }
   }
 } else {
   group("ace_lite") {

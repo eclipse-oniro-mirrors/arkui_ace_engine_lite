@@ -27,7 +27,7 @@ declare_args() {
   ace_engine_lite_enable_element_transition_capability = false
   ace_engine_lite_enable_gradient_capability = false
 
-  # FEAT-20260729-001: app preload feature gate. Default OFF: the engine links
+  # app preload feature gate. Default OFF: the engine links
   # the built-in null seam (preload_seam_null.cpp) and behaves exactly like the
   # upstream engine. Enable per-product through the component "features" in
   # vendor <product>/config.json:
@@ -142,7 +142,6 @@ ace_lite_include_dirs += [
   "$ACE_LITE_PATH/src/core/components",
   "$ACE_LITE_PATH/src/core/context",
   "$ACE_LITE_PATH/src/core/directive",
-  "$ACE_LITE_PATH/src/core/preload",
   "$ACE_LITE_PATH/src/core/router",
   "$ACE_LITE_PATH/src/core/modules",
   "$ACE_LITE_PATH/src/core/router",
@@ -278,12 +277,6 @@ ace_lite_sources = [
   "$ACE_LITE_PATH/src/core/modules/presets/version_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/router_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/sample_module.cpp",
-
-  # FEAT-20260729-001: preload L1 primitives (always compiled, product-neutral).
-  # The cache is a pure data structure; the runtime config parses
-  # /etc/bytecode_cache_config.json and stays inert when the file is absent.
-  "$ACE_LITE_PATH/src/core/preload/bytecode_cache.cpp",
-  "$ACE_LITE_PATH/src/core/preload/bytecode_cache_config.cpp",
   "$ACE_LITE_PATH/src/core/resource/video_muted_image_res.cpp",
   "$ACE_LITE_PATH/src/core/resource/video_play_image_res.cpp",
   "$ACE_LITE_PATH/src/core/router/js_page_state.cpp",
@@ -301,17 +294,23 @@ ace_lite_sources = [
   "$ACE_LITE_PATH/targets/platform_adapter.cpp",
 ]
 
-# FEAT-20260729-001: app preload feature (seam architecture). The core engine
-# only talks to the PreloadSeam interface; which implementation is linked is a
-# file-level build decision, never a function-body ifdef:
-#   - disabled (default): the built-in null seam keeps the engine on its
-#     upstream behavior;
-#   - enabled: the feature module implements the whole preload pipeline.
+# app preload feature (seam architecture). This single
+# flag drives both build levels of the feature:
+#   - file level: the feature sources below (and the L1 bytecode cache
+#     primitives) are only compiled into the engine when it is on;
+#   - line level: every preload hook line in the core files is guarded by
+#     the ENABLE_PRELOAD_APP define, injected from the same flag, so the
+#     disabled profile compiles every hook out and behaves exactly like
+#     upstream (preload_seam_null.cpp is kept in the tree for history but
+#     is no longer compiled: the disabled profile has no PreloadSeam::Get()
+#     call sites left to serve).
 if (ace_engine_lite_enable_app_preload) {
-  ace_lite_include_dirs += [ "$ACE_LITE_PATH/preload" ]
+  ace_lite_include_dirs += [
+    "$ACE_LITE_PATH/preload",
+    "$ACE_LITE_PATH/src/core/preload",
+  ]
 
   # Feature module compiled into the engine library:
-  #   - preload_module.cpp: the $app.preloadPage JS module (seam-registered);
   #   - preload_task_adapter_linux.cpp: task-state transport for app tasks,
   #     one TU per kernel (the ability manager process does NOT link ace_lite
   #     on linux/liteos_a and carries its own copy from
@@ -319,16 +318,17 @@ if (ace_engine_lite_enable_app_preload) {
   #   - preload_resource_linux.cpp: mem/cpu resource gating for preload
   #     (same one-TU-per-kernel duplication as the task adapter; the app
   #     process uses the memory gate only, before each preloaded page);
-  #   - preload_seam_impl.cpp: the seam implementation itself.
+  #   - preload_seam_impl.cpp: the seam implementation itself;
+  #   - bytecode cache L1 primitives: the pure data structure plus the
+  #     /etc/bytecode_cache_config.json parser (inert when the file is
+  #     absent), consumed by the seam and the JSI::LoadSnapshot callers.
   ace_lite_sources += [
     "$ACE_LITE_PATH/preload/platform/linux/preload_resource_linux.cpp",
     "$ACE_LITE_PATH/preload/platform/linux/preload_task_adapter_linux.cpp",
-    "$ACE_LITE_PATH/preload/preload_module.cpp",
     "$ACE_LITE_PATH/preload/preload_seam_impl.cpp",
+    "$ACE_LITE_PATH/src/core/preload/bytecode_cache.cpp",
+    "$ACE_LITE_PATH/src/core/preload/bytecode_cache_config.cpp",
   ]
-} else {
-  ace_lite_sources +=
-      [ "$ACE_LITE_PATH/src/core/context/preload_seam_null.cpp" ]
 }
 
 if (ace_engine_lite_enable_flex_layout_config) {

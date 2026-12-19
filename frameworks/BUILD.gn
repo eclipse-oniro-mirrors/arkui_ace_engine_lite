@@ -105,6 +105,12 @@ lite_library("ace_lite") {
 
   defines += ace_lite_common_defines
 
+  # guards the preload hook lines in the core files
+  # (single feature switch, see ace_lite.gni).
+  if (ace_engine_lite_enable_app_preload) {
+    defines += [ "ENABLE_PRELOAD_APP" ]
+  }
+
   if (ohos_kernel_type == "liteos_m") {
     deps += [ ":gen_syscap_module_native_mini" ]
     sources += [ "$target_out_dir/syscap_module_native_mini.cpp" ]

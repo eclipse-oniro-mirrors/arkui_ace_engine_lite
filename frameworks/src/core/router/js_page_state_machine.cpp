@@ -27,7 +27,9 @@
 #include "lazy_load_manager.h"
 #include "mem_proc.h"
 #include "module_manager.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
 #include "preload_seam.h"
+#endif
 #include "root_view.h"
 #include "securec.h"
 #include "jsi_types.h"
@@ -463,7 +465,11 @@ void StateMachine::ReleaseHistoryPageResource()
 {
     // release scroll layer object.
     if (scrollLayer_ != nullptr) {
+#ifdef ENABLE_PRELOAD_APP // app preload
         if (!isEntireHidden_ || PreloadSeam::Get()->ShouldDetachWhenHidden()) {
+#else
+        if (!isEntireHidden_) {
+#endif
             // if the whole application is in background, avoid operating the rootview
             scrollLayer_->DetachFromRootView();
         }
@@ -495,10 +501,11 @@ void StateMachine::ReleaseHistoryPageResource()
 
     // release current page's viewModel js object
     jerry_release_value(viewModel_);
-
-    // FEAT-20260729-001: preload seam — drop this page's cached run result; the
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — drop this page's cached run result; the
     // feature implementation relocates the raw paths itself
     PreloadSeam::Get()->OnPageRelease(appRootPath_, jsPagePath_);
+#endif
 
     // release animations
     Component::ReleaseAnimations();

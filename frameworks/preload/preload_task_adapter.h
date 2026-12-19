@@ -24,7 +24,7 @@ extern "C" {
 #endif
 
 /**
- * FEAT-20260729-001: preload task state machine transport.
+ * preload task state machine transport.
  *
  * One translation unit per kernel implements this interface (file-level
  * build selection, never in-function platform branches):
@@ -57,6 +57,14 @@ bool PreloadTaskAdapterResume(const char *bundleName);
  */
 bool PreloadTaskAdapterIsRegistered(const char *bundleName);
 bool PreloadTaskAdapterIsSuspended(const char *bundleName);
+
+/**
+ * @brief Whether the app was preloaded and has already been resumed.
+ *        The suspend handshake is one-way: after Resume the app runs
+ *        normally and never re-enters SUSPENDED, so a resume attempt on
+ *        this state must not wait for it.
+ */
+bool PreloadTaskAdapterIsResumed(const char *bundleName);
 
 /**
  * @brief Wait for a registered preload task to reach SUSPENDED state.

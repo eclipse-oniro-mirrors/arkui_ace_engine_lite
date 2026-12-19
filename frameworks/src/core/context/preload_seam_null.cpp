@@ -18,7 +18,7 @@
 namespace OHOS {
 namespace ACELite {
 /**
- * FEAT-20260729-001: default seam binding, compiled whenever the app preload
+ * default seam binding, compiled whenever the app preload
  * feature is disabled (or its implementation module is not selected by the
  * build). Serving the plain base object means every seam method answers with
  * its inline default, which is exactly the upstream engine behavior.

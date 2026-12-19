@@ -25,7 +25,7 @@ extern "C" {
 #endif
 
 /**
- * FEAT-20260729-001: cross-process app-preload contract (single point of truth).
+ * cross-process app-preload contract (single point of truth).
  *
  * Every process involved in app preloading (ability manager service, app
  * tasks) talks through THIS contract, no matter which kernel the build runs

@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 /**
- * FEAT-20260729-001: resource gating for the app preload feature.
+ * resource gating for the app preload feature.
  *
  * This product (small system, ipcamera profile) ships no memory management
  * service: memmgr is not compiled into the product and the kernel defconfig

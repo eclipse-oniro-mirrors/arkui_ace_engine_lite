@@ -22,8 +22,10 @@
 #include "ace_log.h"
 #include "ace_mem_base.h"
 #include "internal/jsi_internal.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
 #if (ENABLE_JERRY == 1)
 #include "jerryscript-snapshot.h"
+#endif
 #endif
 
 namespace OHOS {
@@ -1203,7 +1205,7 @@ JSIValue JSI::CreateErrorWithCode(uint32_t errCode,
     return CreateUndefined();
 #endif
 }
-
+#ifdef ENABLE_PRELOAD_APP // app preload
 JSIValue JSI::LoadSnapshot(const uint8_t *buf, size_t len)
 {
     if ((buf == nullptr) || (len == 0)) {
@@ -1222,5 +1224,6 @@ JSIValue JSI::LoadSnapshot(const uint8_t *buf, size_t len)
     return CreateUndefined();
 #endif
 }
+#endif // ENABLE_PRELOAD_APP
 } // namespace ACELite
 } // namespace OHOS

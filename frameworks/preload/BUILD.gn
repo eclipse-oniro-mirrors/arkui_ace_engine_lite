@@ -16,7 +16,7 @@ import("//foundation/arkui/ace_engine_lite/ace_lite.gni")
 
 ace_target_root = "//foundation/arkui/ace_engine_lite/frameworks/targets"
 
-# FEAT-20260729-001: ACE app preload feature library consumed by ability_lite
+# ACE app preload feature library consumed by ability_lite
 # (the ability manager service). Which implementation is linked is a file-level build decision:
 #   - enabled (ace_engine_lite_enable_app_preload = true):
 #     ace_preload_api.cpp serves the real pipeline (config + task adapter);

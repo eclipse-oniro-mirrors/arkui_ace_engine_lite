@@ -41,6 +41,14 @@ build platform/liteos_m/preload_task_adapter_liteos_m.cpp instead"
 
 #define POLL_INTERVAL_US 200000
 
+// Resume probes the suspend FIFO a few times before giving up: the app
+// publishes SUSPENDED before it creates the FIFO and blocks on open(O_RDONLY),
+// so a single immediate probe can fail while the app is still arriving.
+// 10 probes x 50ms = ~500ms worst case (the remaining app-side work after
+// SUSPENDED is published is a handful of syscalls).
+#define RESUME_PROBE_RETRIES 10
+#define RESUME_PROBE_INTERVAL_US 50000
+
 static void GetStateFilePath(char *buf, int bufSize, const char *bundleName)
 {
     if (snprintf_s(buf, bufSize, bufSize, "%s/%s%s", PRELOAD_STATE_DIR, bundleName,
@@ -224,18 +232,45 @@ bool PreloadTaskAdapterResume(const char *bundleName)
     // Write RESUMED first (so Suspend can see it if it hasn't created the FIFO yet)
     WriteStateFile(statePath, PRELOAD_STATE_WORD_RESUMED);
 
-    // Open FIFO for writing — this unblocks the app's open(O_RDONLY)
-    // O_NONBLOCK: return immediately if no reader (app hasn't suspended yet)
-    int fd = open(fifoPath, O_WRONLY | O_NONBLOCK);
-    if (fd < 0) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "PreloadAdapter: open fifo(%s) failed: %s", fifoPath, strerror(errno));
-        // FIFO doesn't exist or no reader — Suspend hasn't reached open() yet
-        // The state file has RESUMED, so Suspend will see it and skip blocking
+    // Open FIFO for writing — this unblocks the app's open(O_RDONLY).
+    // O_NONBLOCK: return immediately if no reader. An immediate probe can
+    // still fail while the app is arriving: ENOENT (FIFO not created yet)
+    // or ENXIO (created, reader not there yet) — retry briefly to cover
+    // that window.
+    int fd = -1;
+    int lastErrno = 0;
+    for (int i = 0; i < RESUME_PROBE_RETRIES; ++i) {
+        fd = open(fifoPath, O_WRONLY | O_NONBLOCK);
+        if (fd >= 0) {
+            break;
+        }
+        lastErrno = errno;
+        usleep(RESUME_PROBE_INTERVAL_US);
+    }
+    if (fd >= 0) {
+        (void)close(fd);
+        HILOG_INFO(HILOG_MODULE_ACE, "PreloadAdapter: resume via FIFO for %s", bundleName);
+        return true;
+    }
+
+    if (lastErrno == ENXIO) {
+        // FIFO exists but no reader ever arrived: the app is blocked in (or
+        // is about to reach) open(O_RDONLY). Roll the state back to SUSPENDED
+        // so the file keeps telling the truth — the next resume attempt takes
+        // the SUSPENDED path, probes again and wakes the app.
+        WriteStateFile(statePath, PRELOAD_STATE_WORD_SUSPENDED);
+        HILOG_ERROR(HILOG_MODULE_ACE, "PreloadAdapter: no reader on fifo(%s) after %d probes: %s",
+                    fifoPath, RESUME_PROBE_RETRIES, strerror(lastErrno));
         return false;
     }
-    (void)close(fd);
-    HILOG_INFO(HILOG_MODULE_ACE, "PreloadAdapter: resume via FIFO for %s", bundleName);
-    return true;
+    // ENOENT — the FIFO was never created: the app saw the RESUMED written
+    // above and skipped suspending (normal start), or it died. Keep RESUMED:
+    // for a live app that is the accurate terminal state (the next click
+    // takes the fast-fail path with no extra delay); a dead app is reclaimed
+    // via the normal launch and a fresh lifecycle rewrites this file.
+    HILOG_ERROR(HILOG_MODULE_ACE, "PreloadAdapter: fifo(%s) missing after %d probes: %s",
+                fifoPath, RESUME_PROBE_RETRIES, strerror(lastErrno));
+    return false;
 }
 
 bool PreloadTaskAdapterIsRegistered(const char *bundleName)
@@ -260,6 +295,16 @@ bool PreloadTaskAdapterIsSuspended(const char *bundleName)
     char path[PRELOAD_PROTOCOL_PATH_MAX];
     GetStateFilePath(path, sizeof(path), bundleName);
     return ReadState(path) == PRELOAD_STATE_SUSPENDED;
+}
+
+bool PreloadTaskAdapterIsResumed(const char *bundleName)
+{
+    if (bundleName == nullptr) {
+        return false;
+    }
+    char path[PRELOAD_PROTOCOL_PATH_MAX];
+    GetStateFilePath(path, sizeof(path), bundleName);
+    return ReadState(path) == PRELOAD_STATE_RESUMED;
 }
 
 bool PreloadTaskAdapterWaitForSuspend(const char *bundleName, int timeoutMs)

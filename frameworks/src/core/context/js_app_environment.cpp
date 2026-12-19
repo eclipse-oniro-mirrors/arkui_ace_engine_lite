@@ -23,7 +23,9 @@
 #include "js_profiler.h"
 #include "module_manager.h"
 #include "platform_adapter.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
 #include "preload_seam.h"
+#endif
 #include "digital_crown_module.h"
 #include "presets/app_data_module.h"
 #include "presets/console_module.h"
@@ -65,9 +67,6 @@ void JsAppEnvironment::LoadAceBuiltInModules() const
     SyscapsModule::Load();
 #endif
     PerformaceProfilerModule::Load();
-    // FEAT-20260729-001: preload seam — register the feature's own module
-    // (e.g. $app.preloadPage) alongside the built-in modules
-    PreloadSeam::Get()->OnLoadModules();
     AceVersionModule::Load();
     IntlControlModule::Load();
     AppDataModule::Load();
@@ -75,11 +74,13 @@ void JsAppEnvironment::LoadAceBuiltInModules() const
 
 void JsAppEnvironment::InitJsFramework() const
 {
-    // FEAT-20260729-001: preload seam — the feature may keep the engine alive
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — the feature may keep the engine alive
     // across app lifecycles; when it owns an initialized engine we skip re-init
     if (PreloadSeam::Get()->OnEngineInit()) {
         return;
     }
+#endif
     START_TRACING(ENGINE_INIT);
 #if (JS_ENGINE_STATIC_MULTI_CONTEXTS_ENABLED == 1)
     js_task_context_init();
@@ -102,8 +103,10 @@ void JsAppEnvironment::InitJsFramework() const
     LoadFramework();
     LocalModule::Load();
     SystemInfo::GetInstance().Initialize();
-    // FEAT-20260729-001: preload seam — framework finished initializing
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — framework finished initializing
     PreloadSeam::Get()->OnEngineInited();
+#endif
     STOP_TRACING();
 }
 
@@ -137,9 +140,11 @@ void JsAppEnvironment::LoadFramework() const
 
 void JsAppEnvironment::Cleanup()
 {
-    // FEAT-20260729-001: preload seam — release the cached bytecode while the
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — release the cached bytecode while the
     // engine is still alive so cached jerry values can be released properly
     PreloadSeam::Get()->OnEngineCleanup();
+#endif
     Debugger debugger = Debugger::GetInstance();
     debugger.TearDownDebugger();
     FeaAbilityModule::Release();

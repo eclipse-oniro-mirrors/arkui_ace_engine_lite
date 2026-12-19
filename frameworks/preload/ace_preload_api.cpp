@@ -118,12 +118,32 @@ bool AceResumePreloadedApp(const char *bundleName)
     if (PreloadTaskAdapterIsSuspended(bundleName)) {
         return PreloadTaskAdapterResume(bundleName);
     }
+    if (PreloadTaskAdapterIsResumed(bundleName)) {
+        // The preload lifecycle ended at the resume: the app is running
+        // normally and never re-enters the suspend handshake, so waiting
+        // could only burn the full timeout and unregister. Decline the
+        // fast path; the caller falls back to the standard start path.
+        HILOG_INFO(HILOG_MODULE_ACE, "AceResumePreloadedApp: %s already resumed", bundleName);
+        return false;
+    }
     if (PreloadTaskAdapterIsRegistered(bundleName)) {
         HILOG_INFO(HILOG_MODULE_ACE, "AceResumePreloadedApp: %s still loading, waiting", bundleName);
         if (PreloadTaskAdapterWaitForSuspend(bundleName, RESUME_WAIT_TIMEOUT_MS)) {
             return PreloadTaskAdapterResume(bundleName);
         }
         HILOG_ERROR(HILOG_MODULE_ACE, "AceResumePreloadedApp: %s preload timeout", bundleName);
+        // Release the app before unregistering. If the app already reached the
+        // suspend point its open(fifo, O_RDONLY) is blocking on the FIFO inode;
+        // unregistering would unlink the only remaining name of that inode and no
+        // later Resume could reach it — the app would hang forever and its bundle
+        // could not start again this boot. A successful release keeps the RESUMED
+        // state: the app continues its normal start, and the caller's standard
+        // path takes over through the existing app record. On failure (no reader
+        // yet) the app has not reached the suspend point, so unregistering is safe.
+        if (PreloadTaskAdapterResume(bundleName)) {
+            HILOG_INFO(HILOG_MODULE_ACE, "AceResumePreloadedApp: %s released on timeout", bundleName);
+            return false;
+        }
         PreloadTaskAdapterUnregister(bundleName);
         return false;
     }

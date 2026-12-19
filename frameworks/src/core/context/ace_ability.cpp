@@ -18,7 +18,9 @@
 #include "ace_log.h"
 #include "ace_mem_base.h"
 #include "js_fwk_common.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
 #include "preload_seam.h"
+#endif
 #include "root_view.h"
 
 namespace OHOS {
@@ -48,9 +50,13 @@ void AceAbility::OnStart(const Want &want)
     char* jsBundlePath = RelocateJSSourceFilePath(fullRootPathStr, "assets/js/default/");
     HILOG_DEBUG(HILOG_MODULE_ACE, "ace ability js bundle path = %{public}s", jsBundlePath);
     const uint16_t token = 0xff; // js ability's token is hidden by AMS
-    // FEAT-20260729-001: preload seam — capture the launch marker carried in
-    // Want.data before entering the standard launch pipeline
-    PreloadSeam::Get()->OnAbilityStart(static_cast<const char *>(want.data));
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — capture the launch marker carried in
+    // Want.data before entering the standard launch pipeline.
+    // Want.data is a raw (bytes, dataLength) buffer, not a C string —
+    // both the pointer and the length go to the seam.
+    PreloadSeam::Get()->OnAbilityStart(static_cast<const char *>(want.data), want.dataLength);
+#endif
     jsAbility_.Launch(jsBundlePath, bundleName, (uint16_t)token);
     ACE_FREE(jsBundlePath);
     RootView *rootView = RootView::GetInstance();

@@ -769,10 +769,10 @@ public:
     static JSIValue CreateErrorWithCode(uint32_t errCode,
                                         const char * const errMsg,
                                         const JSIValue extraErrData = 0);
-
+#ifdef ENABLE_PRELOAD_APP // app preload
     /**
      * @brief Load snapshot bytecode into engine without running it.
-     * FEAT-20260729-001: bytecode cache — the returned JSIValue is a raw
+     * bytecode cache — the returned JSIValue is a raw
      * bytecode pointer (only valid when this JS engine is JerryScript and
      * snapshot support is enabled), which can be cached and run later.
      *
@@ -784,6 +784,7 @@ public:
      * released with ReleaseValue — engine-specific release applies instead
      */
     static JSIValue LoadSnapshot(const uint8_t *buf, size_t len);
+#endif
 
 private:
     // private constructor for singleton instance

@@ -21,7 +21,7 @@
 #include "securec.h"
 
 /*
- * FEAT-20260729-001 (HQ2): compiled-in default config used only when the
+ * compiled-in default config used only when the
  * runtime config file is absent. Deliberately EMPTY: the runtime file
  * /etc/bytecode_cache_config.json (shipped by the product vendor layer) is
  * the single source of truth for preload targets — a missing file means the
@@ -131,8 +131,8 @@ static void ParseGlobalFields(cJSON *root)
     if (maxPages != nullptr && cJSON_IsNumber(maxPages)) {
         g_config.maxCachedPages = maxPages->valueint;
     }
-    if (g_config.maxCachedPages > BC_CACHE_MAX_TARGETS) {
-        g_config.maxCachedPages = BC_CACHE_MAX_TARGETS;
+    if (g_config.maxCachedPages > BC_CACHE_MAX_PAGES) {
+        g_config.maxCachedPages = BC_CACHE_MAX_PAGES;
     }
     cJSON *idleInterval = cJSON_GetObjectItem(root, "idleCheckInterval");
     if (idleInterval != nullptr && cJSON_IsNumber(idleInterval)) {
@@ -173,8 +173,8 @@ bool BCCacheConfigLoad()
 
     memset_s(&g_config, sizeof(g_config), 0, sizeof(g_config));
     g_config.maxCachedPages = BC_DEFAULT_MAX_CACHED_PAGES;
-    if (g_config.maxCachedPages > BC_CACHE_MAX_TARGETS) {
-        g_config.maxCachedPages = BC_CACHE_MAX_TARGETS;
+    if (g_config.maxCachedPages > BC_CACHE_MAX_PAGES) {
+        g_config.maxCachedPages = BC_CACHE_MAX_PAGES;
     }
     g_config.heapMode = BC_DEFAULT_HEAP_MODE;
     g_config.staticHeapCount = BC_DEFAULT_STATIC_HEAP_COUNT;
