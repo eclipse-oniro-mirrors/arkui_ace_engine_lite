@@ -16,8 +16,6 @@
 #ifndef OHOS_ACELITE_PRELOAD_RESOURCE_H
 #define OHOS_ACELITE_PRELOAD_RESOURCE_H
 
-#include <stdbool.h>
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -27,7 +25,8 @@ extern "C" {
  *
  * This product (small system, ipcamera profile) ships no memory management
  * service: memmgr is not compiled into the product and the kernel defconfig
- * disables both PSI and MEMCG, so there is no system event to subscribe to.
+ * disables both pressure stall accounting and memory cgroups, so there is
+ * no system event to subscribe to.
  * The preload pipeline therefore polls the standard procfs interfaces itself:
  *
  *   - memory: MemAvailable from /proc/meminfo (free + reclaimable caches,
