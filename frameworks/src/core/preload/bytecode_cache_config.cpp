@@ -144,8 +144,8 @@ static void ParseGlobalFields(cJSON *root)
     if (g_config.cpuLoadThreshold < 0) {
         g_config.cpuLoadThreshold = 0;
     }
-    if (g_config.cpuLoadThreshold > 100) {
-        g_config.cpuLoadThreshold = 100;
+    if (g_config.cpuLoadThreshold > BC_CPU_LOAD_MAX) {
+        g_config.cpuLoadThreshold = BC_CPU_LOAD_MAX;
     }
 }
 

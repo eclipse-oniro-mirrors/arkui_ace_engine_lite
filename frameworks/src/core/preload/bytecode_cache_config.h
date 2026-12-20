@@ -56,6 +56,9 @@ extern "C" {
 #define BC_DEFAULT_MEM_WATERMARK_KB 32768
 #define BC_DEFAULT_CPU_LOAD_THRESHOLD 80
 
+/* cpuLoadThreshold is a percentage: valid range [0, BC_CPU_LOAD_MAX]. */
+#define BC_CPU_LOAD_MAX 100
+
 typedef struct {
     /* App bundle name */
     char bundleName[BC_CACHE_MAX_NAME_LEN];

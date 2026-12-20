@@ -29,6 +29,24 @@ static const int MEMINFO_LINE_LEN = 160;
 /** Fields parsed after "cpu": user nice system idle iowait irq softirq steal. */
 static const int CPU_STAT_FIELDS = 8;
 
+/** Line buffer for the aggregate /proc/stat "cpu" line (label + up to 10 counters). */
+static const int CPU_STAT_LINE_MAX = 256;
+
+/** Index of the "idle" counter in the /proc/stat "cpu" fields. */
+static const int CPU_STAT_IDLE = 3;
+
+/** Index of the "iowait" counter in the /proc/stat "cpu" fields. */
+static const int CPU_STAT_IOWAIT = 4;
+
+/** A valid sample must parse at least through "idle" (user nice system idle). */
+static const int CPU_STAT_MIN_FIELDS = CPU_STAT_IDLE + 1;
+
+/** Load figures are percentages; cpuLoadThreshold shares this scale. */
+static const int PERCENT_SCALE = 100;
+
+/** strtol base for decimal procfs values. */
+static const int DECIMAL_BASE = 10;
+
 struct CpuSample {
     unsigned long long total; /* all counters summed */
     unsigned long long busy;  /* everything except idle and iowait */
@@ -54,7 +72,7 @@ static long ReadMeminfoKB(const char *key)
     while (fgets(line, sizeof(line), fp) != nullptr) {
         if (strncmp(line, key, keyLen) == 0) {
             /* the value starts right after "MemAvailable:" (spaces skipped) */
-            val = strtol(line + keyLen, nullptr, 10);
+            val = strtol(line + keyLen, nullptr, DECIMAL_BASE);
             break;
         }
     }
@@ -68,24 +86,43 @@ static bool ReadCpuSample(CpuSample *sample)
     if (fp == nullptr) {
         return false;
     }
-    unsigned long long fields[CPU_STAT_FIELDS] = {};
-    int cnt = fscanf(fp, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
-                     &fields[0], &fields[1], &fields[2], &fields[3],
-                     &fields[4], &fields[5], &fields[6], &fields[7]);
+    char line[CPU_STAT_LINE_MAX] = {0};
+    if (fgets(line, sizeof(line), fp) == nullptr) {
+        (void)fclose(fp);
+        return false;
+    }
     (void)fclose(fp);
-    if (cnt < 4) { /* at least user nice system idle must be present */
+    /* first line of /proc/stat is the aggregate "cpu <counters>" line:
+     * skip the label, then take the numeric fields one by one */
+    const char *cursor = strchr(line, ' ');
+    if (cursor == nullptr) {
+        return false;
+    }
+    unsigned long long fields[CPU_STAT_FIELDS] = {};
+    int cnt = 0;
+    while (cnt < CPU_STAT_FIELDS) {
+        char *end = nullptr;
+        unsigned long long value = strtoull(cursor, &end, DECIMAL_BASE);
+        if (end == cursor) { /* first non-numeric token ends the scan */
+            break;
+        }
+        fields[cnt] = value;
+        cnt++;
+        cursor = end;
+    }
+    if (cnt < CPU_STAT_MIN_FIELDS) { /* at least user nice system idle must be present */
         return false;
     }
     /* busy: user(0) nice(1) system(2) irq(5) softirq(6) steal(7);
      * not busy: idle(3) iowait(4). Short reads leave the rest at 0. */
     unsigned long long busy = 0;
     for (int i = 0; i < cnt; i++) {
-        if (i != 3 && i != 4) {
+        if (i != CPU_STAT_IDLE && i != CPU_STAT_IOWAIT) {
             busy += fields[i];
         }
     }
     sample->busy = busy;
-    sample->total = busy + fields[3] + fields[4];
+    sample->total = busy + fields[CPU_STAT_IDLE] + fields[CPU_STAT_IOWAIT];
     return true;
 }
 
@@ -100,7 +137,7 @@ bool PreloadResourceMemOk(void)
         HILOG_WARN(HILOG_MODULE_ACE, "PreloadRes: meminfo unreadable, gate passes");
         return true; /* probe failure must not block the feature */
     }
-    if (availKB < (long)cfg->memWatermarkKB) {
+    if (availKB < static_cast<long>(cfg->memWatermarkKB)) {
         /* %{public} keeps the numbers visible in release builds (OHOS_RELEASE
          * masks bare format specifiers as <private>) */
         HILOG_INFO(HILOG_MODULE_ACE, "PreloadRes: memory low %{public}ldKB < watermark %{public}dKB",
@@ -128,7 +165,7 @@ bool PreloadResourceOk(void)
     bool cpuEnabled = cfg->cpuLoadThreshold > 0;
 
     bool memProbeOk = availKB >= 0;
-    bool memOk = !memEnabled || !memProbeOk || availKB >= (long)cfg->memWatermarkKB;
+    bool memOk = !memEnabled || !memProbeOk || availKB >= static_cast<long>(cfg->memWatermarkKB);
     if (memEnabled && !memProbeOk) {
         HILOG_WARN(HILOG_MODULE_ACE, "PreloadRes: meminfo unreadable, gate passes");
     }
@@ -139,7 +176,7 @@ bool PreloadResourceOk(void)
         pthread_mutex_lock(&g_cpuMutex);
         if (g_hasBaseline && sample.total > g_baseline.total &&
             sample.busy >= g_baseline.busy) {
-            busyPct = (unsigned int)((sample.busy - g_baseline.busy) * 100 /
+            busyPct = static_cast<unsigned int>((sample.busy - g_baseline.busy) * PERCENT_SCALE /
                                      (sample.total - g_baseline.total));
             busyValid = true;
         }
@@ -153,7 +190,7 @@ bool PreloadResourceOk(void)
     /* First call after boot only establishes the sampling baseline: the
      * window is not measurable yet, so it cannot count as busy. */
     bool cpuOk = !cpuEnabled || !statOk || !busyValid ||
-                 busyPct <= (unsigned int)cfg->cpuLoadThreshold;
+                 busyPct <= static_cast<unsigned int>(cfg->cpuLoadThreshold);
 
     bool ok = memOk && cpuOk;
     /* One telemetry line per idle check: live readings, thresholds and the
