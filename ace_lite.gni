@@ -50,6 +50,7 @@ GRAPHIC_LITE_PATH = "//foundation/arkui/ui_lite"
 
 ace_lite_common_defines = []
 
+
 if (ace_engine_lite_enable_svg_component_config) {
   # The ACE SVG bridge links against the ui_lite SVG implementation: both feature
   # flags must be enabled together, otherwise the build fails with undefined
@@ -261,7 +262,6 @@ ace_lite_sources = [
   "$ACE_LITE_PATH/src/core/modules/app_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/dfx_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/dialog_module.cpp",
-  "$ACE_LITE_PATH/src/core/modules/digital_crown_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/presets/app_data_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/presets/cjson_parser.cpp",
   "$ACE_LITE_PATH/src/core/modules/presets/console_log_impl.cpp",
@@ -278,6 +278,7 @@ ace_lite_sources = [
   "$ACE_LITE_PATH/src/core/modules/presets/syscap_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/presets/timer_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/presets/version_module.cpp",
+  "$ACE_LITE_PATH/src/core/modules/digital_crown_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/router_module.cpp",
   "$ACE_LITE_PATH/src/core/modules/sample_module.cpp",
   "$ACE_LITE_PATH/src/core/resource/video_muted_image_res.cpp",
@@ -363,13 +364,15 @@ if (ace_engine_lite_enable_animation_capability) {
 }
 if (ace_engine_lite_enable_gradient_capability) {
   ace_lite_light_graphics_sources += [
-    "$ACE_LITE_PATH/src/core/components/component_gradient.cpp",
     "$ACE_LITE_PATH/src/core/stylemgr/app_style_gradient_parser.cpp",
-  ]
+    "$ACE_LITE_PATH/src/core/components/component_gradient.cpp",
+    ]
 }
 
 if (ace_engine_lite_enable_svg_component_config) {
-  ace_lite_include_dirs += [ "$GRAPHIC_LITE_PATH/interfaces/kits/svg" ]
+  ace_lite_include_dirs += [
+    "$GRAPHIC_LITE_PATH/interfaces/kits/svg",
+  ]
   ace_lite_sources += [
     "$ACE_LITE_PATH/src/core/components/component_svg.cpp",
     "$ACE_LITE_PATH/src/core/components/svg_component.cpp",
