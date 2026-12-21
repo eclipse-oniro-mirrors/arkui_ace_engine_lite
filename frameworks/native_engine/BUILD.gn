@@ -12,6 +12,7 @@
 #limitations under the License.
 
 import("//build/lite/config/component/lite_component.gni")
+import("//foundation/arkui/ace_engine_lite/ace_lite.gni")
 
 ace_common_root = "//foundation/arkui/ace_engine_lite/frameworks/common"
 ace_interface_root =
@@ -53,6 +54,12 @@ lite_library("ace_native_engine") {
   ]
 
   deps = [ "$ace_target_root" ]
+
+  # app preload — guards the JSI::LoadSnapshot addition in
+  # jsi.cpp (single feature switch, see ace_lite.gni).
+  if (ace_engine_lite_enable_app_preload) {
+    defines = [ "ENABLE_PRELOAD_APP" ]
+  }
 
   sources = [
     "$native_engine_root/async/js_async_work.cpp",

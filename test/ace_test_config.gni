@@ -139,3 +139,14 @@ if (ace_engine_lite_feature_page_transition_effect) {
   all_acelite_source_files +=
       [ "$ACE_LITE_PATH/src/core/animation/page_transition.cpp" ]
 }
+
+if (ace_engine_lite_enable_app_preload) {
+  # same mirror for the app preload flag. Under it
+  # ace_lite.gni adds the preload feature TUs to ace_lite_sources, so the
+  # whole-engine test targets compile them too — and their guarded
+  # declarations (JSI::LoadSnapshot, RenderModule::GetLastStyleSheet)
+  # need the define from this side as well, for the same reason as
+  # above: test_whole_archive_config never inherits what ace_lite sets
+  # in its own target scope.
+  all_defines += [ "ENABLE_PRELOAD_APP" ]
+}
