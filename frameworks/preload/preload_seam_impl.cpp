@@ -365,6 +365,12 @@ public:
         if (resumeFullPath != nullptr) {
             g_inResumeReEval = true;
             MarkAppViewModelEvaling(true);
+            // Release the warm-up model before overwriting the slot: it is an
+            // acquired reference, and the destroy path releases only the
+            // final value (UNDEFINED carries no reference).
+            if (!IS_UNDEFINED(*outModel)) {
+                jerry_release_value(*outModel);
+            }
             *outModel = JsAppContext::GetInstance()->Eval(resumeFullPath, strlen(resumeFullPath), true);
             MarkAppViewModelEvaling(false);
             g_inResumeReEval = false;
