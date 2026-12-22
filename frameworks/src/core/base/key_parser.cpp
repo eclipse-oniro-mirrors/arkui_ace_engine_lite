@@ -650,6 +650,14 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
 #endif // GRAPHIC_ENABLE_FLEX_LAYOUT_ENHANCEMENT
             break;
         case 'p':
+#if (FEATURE_COMPONENT_VIDEO == 1)
+            if (!strcmp(s, "oster")) {
+                return K_POSTER;
+            }
+            if (!strcmp(s, "reviewUri")) {
+                return K_PREVIEW_URI;
+            }
+#endif // FEATURE_COMPONENT_VIDEO
             if (!strcmp(s, "adding")) {
                 return K_PADDING;
             }
@@ -1040,6 +1048,11 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
                 return K_USE;
             }
 #endif // FEATURE_COMPONENT_SVG
+#if (FEATURE_COMPONENT_VIDEO == 1)
+            if (!strcmp(s, "pdate")) {
+                return K_UPDATE;
+            }
+#endif // FEATURE_COMPONENT_VIDEO
             break;
         case 'v':
             if (!strcmp(s, "alue")) {

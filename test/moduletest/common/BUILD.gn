@@ -58,6 +58,11 @@ unittest("js_frameworks_tdd_door") {
       "$ace_lite_src_core/components/test/unittest/common/div_flex_layout_tdd_test.cpp",
     ]
   }
+  if (ace_engine_lite_media_lite_enable) {
+    sources += [
+      "$ace_lite_src_core/components/test/unittest/common/video_component_tdd_test.cpp",
+    ]
+  }
   deps = all_external_deps
 }
 

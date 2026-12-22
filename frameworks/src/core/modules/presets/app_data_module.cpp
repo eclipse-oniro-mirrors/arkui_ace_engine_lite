@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "acelite_config.h"
 #include "app_data_module.h"
 
 #include "ace_log.h"
@@ -58,6 +59,18 @@ jerry_value_t AppDataModule::GetApp(const jerry_value_t func,
     }
     jerry_release_value(dataObj);
 
+#if (FEATURE_COMPONENT_VIDEO == 1)
+    /* The video-enabled build takes the fix unconditionally: getApp() returns
+     * a reference borrowed from JSAbilityImpl, but a native handler's return
+     * value is owned by the VM and freed when the result register dies.
+     * Without this acquire each getApp() call drops one $app reference that
+     * was never granted — the count walks past zero, wraps, and the next
+     * ecma_ref_object() kills the process with ERR_REF_COUNT_LIMIT
+     * ("JS REF LIMIT"). This does not depend on the page-transition feature:
+     * boards like ipcamera_hispark_taurus_linux run the video XTS which calls
+     * getApp() repeatedly while the transition feature stays off. */
+    jerry_acquire_value(abilityVM);
+#else
 #ifdef ENABLE_PAGE_TRANSITION_EFFECT
     // getApp() returns a reference borrowed from JSAbilityImpl, but a native handler's return
     // value is owned by the VM and freed when the frame is torn down. Without this acquire each
@@ -66,6 +79,7 @@ jerry_value_t AppDataModule::GetApp(const jerry_value_t func,
     // ("JS REF LIMIT").
     jerry_acquire_value(abilityVM);
 #endif // ENABLE_PAGE_TRANSITION_EFFECT
+#endif
     return abilityVM;
 }
 } // namespace ACELite

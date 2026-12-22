@@ -50,6 +50,8 @@ enum {
     KEYWORD(ARC, arc) // circle progress
 #if (FEATURE_COMPONENT_VIDEO == 1)
     KEYWORD(AUTOPLAY, autoplay) // video component autoplay attribute
+    KEYWORD(POSTER, poster) // video component poster attribute
+    KEYWORD(PREVIEW_URI, previewUri) // video component preview image attribute, alias of poster
 #endif // FEATURE_COMPONENT_VIDEO
     KEYWORD(BACKGROUND_COLOR, backgroundColor) // chart line color
     KEYWORD(BACKGROUND_IMAGE, backgroundImage) // common style, but only button, checkbox, radio support
@@ -304,6 +306,7 @@ enum {
     KEYWORD(TIME, time) // picker-view attr value
 #if (FEATURE_COMPONENT_VIDEO == 1)
     KEYWORD(TIME_UPDATE, timeupdate) // video component timeupdate event tag
+    KEYWORD(UPDATE, update) // video component update event tag, alias of timeupdate
 #endif // FEATURE_COMPONENT_VIDEO
     KEYWORD(TOP, top)
     KEYWORD(TOTAL_ANGLE, total-angle) // circle progress style

@@ -30,6 +30,7 @@
 #ifdef ENABLE_PRELOAD_APP // app preload
 #include "preload_seam.h"
 #endif
+#include "acelite_config.h"
 #include "root_view.h"
 #include "securec.h"
 #include "jsi_types.h"
@@ -375,6 +376,12 @@ void StateMachine::RenderPage()
     jerry_value_t element = appContext_->Render(viewModel_);
 
     rootComponent_ = ComponentUtils::GetComponentFromBindingObject(element);
+#if (FEATURE_COMPONENT_VIDEO == 1)
+    /* The JS render function returns the root element as an owned reference
+     * (RenderModule::CreateElement acquires it for the VM); the root
+     * component holds its own reference, so drop ours after binding lookup. */
+    jerry_release_value(element);
+#endif
     // append scroll layer to the outermost view
     scrollLayer_ = new ScrollLayer();
     if (scrollLayer_ != nullptr) {

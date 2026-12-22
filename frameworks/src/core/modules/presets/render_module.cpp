@@ -127,7 +127,17 @@ jerry_value_t RenderModule::CreateElement(jerry_value_t tagName, jerry_value_t o
     }
 
     // render successfully
+#if (FEATURE_COMPONENT_VIDEO == 1)
+    /* the native handler return value is owned by the VM; the
+     * component holds its own reference, so acquire one for the
+     * return path. Without this every register/argument transit steals
+     * a reference, the count wraps below zero and the next
+     * ecma_ref_object() aborts with ERR_REF_COUNT_LIMIT.
+     * ("JS REF LIMIT crash #1") */
+    return jerry_acquire_value(component->GetNativeElement());
+#else
     return component->GetNativeElement();
+#endif
 }
 
 jerry_value_t RenderModule::CreateElement(const jerry_value_t func,

@@ -48,11 +48,15 @@ public:
 
     bool InitView();
 
-    void SetVideoSlider();
+    void SetVideoSlider(int32_t durationSec = 0);
 
     void SetTextInPanel(UILabel* label);
 
     void SetImageInPanel(UIImageView* image, int16_t imageWidth, int16_t imageHeight, const ImageInfo* imageSrc);
+
+    const UIView* GetVideoPlayImageClickArea() const;
+
+    const UIView* GetVideoMutedImageClickArea() const;
 
     static const char * const DEFAULT_PLAY_TIME;
     static const uint16_t DEFAULT_VOLUME_VALUE;
@@ -65,12 +69,15 @@ public:
     static const int64_t MAX_SHOW_TIME;
     static const uint16_t UPDATE_CYCLE;
     static const uint32_t UPDATE_CYCLE_MICRO_SECONDS;
+    static const uint16_t DEFAULT_IMAGE_CLICK_AREA_WIDTH;
 private:
     UILabel* curTimeLabel_;
     UIImageView* playImage_;
     UISlider* videoSlider_;
     UILabel* totalTimeLabel_;
     UIImageView* mutedImage_;
+    UIViewGroup* playImageClickArea_;
+    UIViewGroup* mutedImageClickArea_;
 };
 } // namespace ACELite
 } // namespace OHOS
