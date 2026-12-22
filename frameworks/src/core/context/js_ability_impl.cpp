@@ -24,6 +24,9 @@
 #include "js_app_environment.h"
 #include "js_profiler.h"
 #include "module_manager.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
+#include "preload_seam.h"
+#endif
 #include "presets/localization_module.h"
 #include "presets/timer_module.h"
 #include "securec.h"
@@ -89,6 +92,11 @@ void JSAbilityImpl::InitEnvironment(const char * const abilityPath, const char *
         HILOG_ERROR(HILOG_MODULE_ACE, "malloc router heap memory failed.");
         return;
     }
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — feature hook for page preloading and the
+    // suspend/resume re-eval, storing the final app model through outModel
+    PreloadSeam::Get()->OnModelReady(abilityPath, bundleName, &abilityModel_);
+#endif
 }
 
 void JSAbilityImpl::CleanUp()
@@ -96,6 +104,11 @@ void JSAbilityImpl::CleanUp()
     if (appContext_ == nullptr) {
         return;
     }
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — unregister the preload entry and drop
+    // the cached app model result (stale full-lifecycle model reuse defense)
+    PreloadSeam::Get()->OnCleanup();
+#endif
     appContext_->SetAbilityState(TopAbilityState::ABILITY_DESTROYING);
     if (!isEnvInit_) {
         return;
@@ -107,6 +120,11 @@ void JSAbilityImpl::CleanUp()
 
     // delete router's resources about page
     if (router_ != nullptr) {
+#ifdef ENABLE_PRELOAD_APP // app preload
+        // preload seam — clear dangling page view references
+        // before the router frees its view tree
+        PreloadSeam::Get()->OnBeforeRouterDelete();
+#endif
         delete router_;
         router_ = nullptr;
     }

@@ -22,6 +22,11 @@
 #include "ace_log.h"
 #include "ace_mem_base.h"
 #include "internal/jsi_internal.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
+#if (ENABLE_JERRY == 1)
+#include "jerryscript-snapshot.h"
+#endif
+#endif
 
 namespace OHOS {
 namespace ACELite {
@@ -1200,5 +1205,25 @@ JSIValue JSI::CreateErrorWithCode(uint32_t errCode,
     return CreateUndefined();
 #endif
 }
+#ifdef ENABLE_PRELOAD_APP // app preload
+JSIValue JSI::LoadSnapshot(const uint8_t *buf, size_t len)
+{
+    if ((buf == nullptr) || (len == 0)) {
+        return CreateUndefined();
+    }
+#if (ENABLE_JERRY == 1)
+    void *bytecode = jerry_load_snapshot(reinterpret_cast<const uint32_t *>(buf), len, 0,
+                                         JERRY_SNAPSHOT_EXEC_COPY_DATA);
+    if (bytecode == nullptr) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "JSI:LoadSnapshot failed!");
+        return CreateUndefined();
+    }
+    return reinterpret_cast<JSIValue>(bytecode);
+#else
+    HILOG_ERROR(HILOG_MODULE_ACE, "JSI:LoadSnapshot has not been implemented in this js engine!");
+    return CreateUndefined();
+#endif
+}
+#endif // ENABLE_PRELOAD_APP
 } // namespace ACELite
 } // namespace OHOS

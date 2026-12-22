@@ -27,6 +27,9 @@
 #include "js_ability_impl.h"
 #include "js_async_work.h"
 #include "js_profiler.h"
+#ifdef ENABLE_PRELOAD_APP // app preload
+#include "preload_seam.h"
+#endif
 #include "product_adapter.h"
 #if (defined(__LINUX__) || defined(__LITEOS_A__))
 #include "ace_ability.h"
@@ -56,6 +59,99 @@ static void DumpNativeMemoryUsage()
 #endif // OHOS_ACELITE_PRODUCT_WATCH
 }
 
+/**
+ * Entry guards of Launch: not-yet-launched instance plus non-empty path and
+ * bundle name. Logs verbatim (WARN for re-entry, ERROR with the upstream
+ * error codes for invalid inputs) and keeps the upstream check order.
+ */
+static bool CanLaunch(void *abilityImpl, const char * const abilityPath, const char * const bundleName)
+{
+    if (abilityImpl != nullptr) {
+        HILOG_WARN(HILOG_MODULE_ACE, "Launch only can be triggered once");
+        return false;
+    }
+    if ((abilityPath == nullptr) || (strlen(abilityPath) == 0)) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "invalid app path");
+        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_APP_PATH);
+        return false;
+    }
+    if ((bundleName == nullptr) || (strlen(bundleName) == 0)) {
+        HILOG_ERROR(HILOG_MODULE_ACE, "invalid bundle name");
+        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_BUNDLE_NAME);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Wires the async work plumbing and the module manager before the ability
+ * impl is created (upstream sequence, moved verbatim from Launch).
+ */
+static void PrepareLaunchRuntime()
+{
+#if (MOCK_JS_ASYNC_WORK != 1)
+    JsAsyncWork::SetFatalHandleFunc(FatalHandler::IsErrorHittedWrapper, FatalHandler::IsAppExitingWrapper);
+#endif
+#if (defined(__LINUX__) || defined(__LITEOS_A__))
+    JsAsyncWork::SetPostUITaskFunc(AceAbility::PostUITask);
+#endif
+    ModuleManager::GetInstance()->SetBundleNameGetter(JSAbility::GetPackageName);
+    DumpNativeMemoryUsage();
+}
+
+/**
+ * Delivers the Create lifecycle call for the just-initialized impl (the
+ * multi-task variant carries no page routing info).
+ */
+static void DeliverLaunchCreate(JSAbilityImpl *jsAbilityImpl, const char * const pageInfo)
+{
+#ifdef _MINI_MULTI_TASKS_
+    jsAbilityImpl->DeliverCreate();
+#else
+    jsAbilityImpl->DeliverCreate(pageInfo);
+#endif
+}
+
+#ifdef ENABLE_PRELOAD_APP // app preload
+
+// preload seam — a normal launch takes the render tick
+// over before InitEnvironment (upstream sequence); a preload launch yields
+// it until the suspended task is resumed.
+static void TakeOverRenderTickOnNormalLaunch(bool isPreload)
+{
+    if (!isPreload) {
+        ProductAdapter::UpdateRenderTickAcceptable(true);
+    }
+}
+
+// same contract as TakeOverRenderTickOnNormalLaunch, for
+// the async work environment status (skipped on simulator builds).
+static void TakeOverAsyncEnvOnNormalLaunch(bool isPreload)
+{
+#if (MOCK_JS_ASYNC_WORK != 1)
+    if (!isPreload) {
+        JsAsyncWork::SetEnvStatus(true);
+    }
+#endif
+}
+
+// after InitEnvironment the suspended preload task has
+// been resumed by the ability manager — take the render tick and the async
+// env over now. Returns true for a preload launch so the caller marks the
+// ability active (the first render tick is processed).
+static bool TakeOverResourcesOnPreloadResume(bool isPreload)
+{
+    if (isPreload) {
+        ProductAdapter::UpdateRenderTickAcceptable(true);
+#if (MOCK_JS_ASYNC_WORK != 1)
+        JsAsyncWork::SetEnvStatus(true);
+#endif
+        return true;
+    }
+    return false;
+}
+#endif // ENABLE_PRELOAD_APP
+
 JSAbility::~JSAbility()
 {
     // check the status
@@ -68,33 +164,18 @@ JSAbility::~JSAbility()
 void JSAbility::Launch(const char * const abilityPath, const char * const bundleName, uint16_t token,
                        const char *pageInfo)
 {
-    if (jsAbilityImpl_ != nullptr) {
-        HILOG_WARN(HILOG_MODULE_ACE, "Launch only can be triggered once");
-        return;
-    }
-
-    if ((abilityPath == nullptr) || (strlen(abilityPath) == 0)) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "invalid app path");
-        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_APP_PATH);
-        return;
-    }
-
-    if ((bundleName == nullptr) || (strlen(bundleName) == 0)) {
-        HILOG_ERROR(HILOG_MODULE_ACE, "invalid bundle name");
-        ACE_ERROR_CODE_PRINT(EXCE_ACE_FWK_LAUNCH_FAILED, EXCE_ACE_INVALID_BUNDLE_NAME);
+    if (!CanLaunch(jsAbilityImpl_, abilityPath, bundleName)) {
         return;
     }
 
     HILOG_INFO(HILOG_MODULE_ACE, "LIFECYCLE: JS Ability is launching");
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — one decision for the whole launch group: a preload launch
+    // yields the render tick/async env until resume (also resets the exiting flag)
+    const bool isPreload = PreloadSeam::Get()->OnLaunchBegin(abilityPath, bundleName, token);
+#endif
 
-#if (MOCK_JS_ASYNC_WORK != 1)
-    JsAsyncWork::SetFatalHandleFunc(FatalHandler::IsErrorHittedWrapper, FatalHandler::IsAppExitingWrapper);
-#endif
-#if (defined(__LINUX__) || defined(__LITEOS_A__))
-    JsAsyncWork::SetPostUITaskFunc(AceAbility::PostUITask);
-#endif
-    ModuleManager::GetInstance()->SetBundleNameGetter(JSAbility::GetPackageName);
-    DumpNativeMemoryUsage();
+    PrepareLaunchRuntime();
     jsAbilityImpl_ = new JSAbilityImpl();
     if (jsAbilityImpl_ == nullptr) {
         HILOG_ERROR(HILOG_MODULE_ACE, "Create JSAbilityRuntime failed");
@@ -102,20 +183,30 @@ void JSAbility::Launch(const char * const abilityPath, const char * const bundle
     }
     START_TRACING(LAUNCH);
     // mark the flag in advance to make sure we can take over render tick as soon as possible
+#ifdef ENABLE_PRELOAD_APP // app preload
+    TakeOverRenderTickOnNormalLaunch(isPreload);
+#else
     ProductAdapter::UpdateRenderTickAcceptable(true);
+#endif
     JSAbilityImpl *jsAbilityImpl = CastAbilityImpl(jsAbilityImpl_);
+#ifdef ENABLE_PRELOAD_APP // app preload
+    TakeOverAsyncEnvOnNormalLaunch(isPreload);
+#else
 #if (MOCK_JS_ASYNC_WORK != 1)
     // simulator uses the self-implementation for async work, this interface is not included
     JsAsyncWork::SetEnvStatus(true);
 #endif
+#endif
     jsAbilityImpl->InitEnvironment(abilityPath, bundleName, token);
+#ifdef ENABLE_PRELOAD_APP // app preload
+    if (TakeOverResourcesOnPreloadResume(isPreload)) {
+        // mark the ability active so the first render tick is processed
+        isActived_ = true;
+    }
+#endif
     ACE_EVENT_PRINT(MT_ACE_FWK_LAUNCHING, 0);
     FatalHandler::GetInstance().RegisterFatalHandler(this);
-#ifdef _MINI_MULTI_TASKS_
-    jsAbilityImpl->DeliverCreate();
-#else
-    jsAbilityImpl->DeliverCreate(pageInfo);
-#endif
+    DeliverLaunchCreate(jsAbilityImpl, pageInfo);
     ProductAdapter::UpdateDefaultFont();
     STOP_TRACING();
     OUTPUT_TRACE();
@@ -192,11 +283,26 @@ void JSAbility::TransferToDestroy()
     ACE_EVENT_PRINT(MT_ACE_FWK_DESTROYING, 0);
     AsyncTaskManager::GetInstance().SetFront(false);
     JSAbilityImpl *jsAbilityImpl = CastAbilityImpl(jsAbilityImpl_);
+#ifdef ENABLE_PRELOAD_APP // app preload
+    // preload seam — the feature may defer the JS environment
+    // teardown until after the rendering state has been reset (engine kept alive
+    // for the suspended preloaded app); the default keeps the original ordering
+    const bool deferCleanup = PreloadSeam::Get()->OnBeforeDestroy();
+    if (!deferCleanup) {
+        jsAbilityImpl->CleanUp();
+    }
+#else
     jsAbilityImpl->CleanUp();
+#endif
     // Reset render flag or low layer task mutex in case we are during the rendering process,
     // this situation might happen if the destroy function is called outside of JS thread, such as AMS.
     ProductAdapter::UpdateRenderTickAcceptable(false);
     FatalHandler::GetInstance().ResetRendering();
+#ifdef ENABLE_PRELOAD_APP // app preload
+    if (deferCleanup) {
+        jsAbilityImpl->CleanUp();
+    }
+#endif
     FatalHandler::GetInstance().SetExitingFlag(false);
 #if (FEATURE_SCREEN_ON_VISIBLE == 1)
     if (ProductAdapter::SetScreenOnVisible(false) == false) {

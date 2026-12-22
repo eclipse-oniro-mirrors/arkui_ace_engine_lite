@@ -26,6 +26,18 @@ declare_args() {
   ace_engine_lite_enable_animation_capability = false
   ace_engine_lite_enable_element_transition_capability = false
   ace_engine_lite_enable_gradient_capability = false
+
+  # app preload feature gate. Default OFF: the engine links
+  # the built-in null seam (preload_seam_null.cpp) and behaves exactly like the
+  # upstream engine. Enable per-product through the component "features" in
+  # vendor <product>/config.json:
+  #   arkui/ace_engine_lite features: [ "ace_engine_lite_enable_app_preload = true" ]
+  # When ON, frameworks/preload/preload_seam_impl.cpp is compiled instead and
+  # implements the whole preload pipeline behind the PreloadSeam interface.
+  # Linux-family kernels only: the file backends read /proc and use pthreads,
+  # and the liteos_m RAM backend is reserved but not implemented (guarded by
+  # the assert in the ON block below).
+  ace_engine_lite_enable_app_preload = false
 }
 
 ACE_LITE_PATH = "//foundation/arkui/ace_engine_lite/frameworks"
@@ -285,6 +297,48 @@ ace_lite_sources = [
   "$ACE_LITE_PATH/src/core/wrapper/js.cpp",
   "$ACE_LITE_PATH/targets/platform_adapter.cpp",
 ]
+
+# app preload feature (seam architecture). This single
+# flag drives both build levels of the feature:
+#   - file level: the feature sources below (and the L1 bytecode cache
+#     primitives) are only compiled into the engine when it is on;
+#   - line level: every preload hook line in the core files is guarded by
+#     the ENABLE_PRELOAD_APP define, injected from the same flag, so the
+#     disabled profile compiles every hook out and behaves exactly like
+#     upstream (preload_seam_null.cpp is kept in the tree for history but
+#     is no longer compiled: the disabled profile has no PreloadSeam::Get()
+#     call sites left to serve).
+if (ace_engine_lite_enable_app_preload) {
+  # The feature has no liteos_m backend: the linux task adapter #errors under
+  # __LITEOS_M__ and the resource gate reads /proc. Fail at gen time with a
+  # clear message instead of deep in the ninja compile step.
+  assert(ohos_kernel_type != "liteos_m",
+         "ace_engine_lite_enable_app_preload requires a linux-family kernel; the liteos_m RAM backend is reserved but not implemented")
+  ace_lite_include_dirs += [
+    "$ACE_LITE_PATH/preload",
+    "$ACE_LITE_PATH/src/core/preload",
+  ]
+
+  # Feature module compiled into the engine library:
+  #   - preload_task_adapter_linux.cpp: task-state transport for app tasks,
+  #     one TU per kernel (the ability manager process does NOT link ace_lite
+  #     on linux/liteos_a and carries its own copy from
+  #     frameworks/preload/BUILD.gn; a liteos_m RAM backend is reserved);
+  #   - preload_resource_linux.cpp: mem/cpu resource gating for preload
+  #     (same one-TU-per-kernel duplication as the task adapter; the app
+  #     process uses the memory gate only, before each preloaded page);
+  #   - preload_seam_impl.cpp: the seam implementation itself;
+  #   - bytecode cache L1 primitives: the pure data structure plus the
+  #     /etc/bytecode_cache_config.json parser (inert when the file is
+  #     absent), consumed by the seam and the JSI::LoadSnapshot callers.
+  ace_lite_sources += [
+    "$ACE_LITE_PATH/preload/platform/linux/preload_resource_linux.cpp",
+    "$ACE_LITE_PATH/preload/platform/linux/preload_task_adapter_linux.cpp",
+    "$ACE_LITE_PATH/preload/preload_seam_impl.cpp",
+    "$ACE_LITE_PATH/src/core/preload/bytecode_cache.cpp",
+    "$ACE_LITE_PATH/src/core/preload/bytecode_cache_config.cpp",
+  ]
+}
 
 if (ace_engine_lite_enable_flex_layout_config) {
   ace_lite_sources += [
