@@ -89,7 +89,7 @@ Subject.prototype.notify = function(key) {
   // zero allocations — per-notify array/closure churn fragments the jerry heap
   // under high-frequency data updates.
   const base = notifyScratchLength;
-  const collect = (observer) => {
+  const collect = observer => {
     notifyScratch[notifyScratchLength++] = observer;
   };
   this._obsMap[key].forEach(collect);
