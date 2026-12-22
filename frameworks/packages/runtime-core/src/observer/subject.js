@@ -93,10 +93,19 @@ Subject.prototype.notify = function(key) {
     notifyScratch[notifyScratchLength++] = observer;
   };
   this._obsMap[key].forEach(collect);
-  for (let i = base; i < notifyScratchLength; i++) {
-    notifyScratch[i].update();
+  try {
+    for (let i = base; i < notifyScratchLength; i++) {
+      notifyScratch[i].update();
+    }
+  } finally {
+    // null out slots so a shrunk observer set cannot pin stale observers
+    // until a larger notify overwrites them; restore the cursor even if
+    // an update() callback throws
+    for (let i = base; i < notifyScratchLength; i++) {
+      notifyScratch[i] = null;
+    }
+    notifyScratchLength = base;
   }
-  notifyScratchLength = base;
   return void 1;
 };
 

@@ -232,19 +232,20 @@ UIView *ListAdapter::GetView(UIView *inView, int16_t index)
         InsertItem(element, newView);
     } else if (isIfItem) {
         /*
-         * rtt38 fix: the if-descriptor path returns an OWNED reference from
+         * The if-descriptor path returns an OWNED reference from
          * GetDescriptorRendered / RenderIfDescriptor (+1) which historically
-         * leaked once per list refresh and accumulated up to
-         * ERR_REF_COUNT_LIMIT (fatal 12, frozen cluster). Release it right
+         * was never released, leaked once per list refresh and accumulated
+         * up to ERR_REF_COUNT_LIMIT (fatal 12). Release it right
          * after the view is extracted -- borrow semantics, exactly mirroring
          * the framework's own "rendered" readers (AppendIfDescriptor /
          * ReappendDescriptorOrElement: get, use, JSRelease).
          * Do NOT pair-track this element: DeleteItem would dispatch to
          * ReleaseDescriptorOrElement, whose ReleaseElement deletes the
          * persistent component bound to the "rendered" element and blanks
-         * the item forever (v1 regression: "Failed to get view from js
-         * object"). With the borrow release the element ref count stays at
-         * the component's single handle.
+         * the item forever (an earlier pair-tracking attempt regressed
+         * exactly like this: "Failed to get view from js object"). With
+         * the borrow release the element ref count stays at the
+         * component's single handle.
          */
         jerry_release_value(element);
     }
@@ -300,7 +301,7 @@ JSValue ListAdapter::GetElement(int16_t listItemsIndex, int16_t index, bool &isF
         if (IS_UNDEFINED(element)) {
             element = DescriptorUtils::RenderIfDescriptor(descriptorOrElement);
         }
-        // rtt38 fix: mark the returned element as an owned reference for GetView borrow release
+        // mark the returned element as an owned reference for GetView borrow release
         isIfItem = true;
     } else { // if it is a common list-item
         element = descriptorOrElement;
