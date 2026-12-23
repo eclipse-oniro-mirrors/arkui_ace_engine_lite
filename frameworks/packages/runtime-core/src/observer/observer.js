@@ -45,6 +45,11 @@ Observer.prototype.update = function() {
   // appends a new closure, while the old closures keep the dead subject graphs
   // reachable forever — an unbounded JS heap leak under periodic data pushes.
   // Re-collection inside _get() re-establishes the live dependencies right after.
+  //
+  // NOTE: if the getter throws, unsubscribe() has already run and _get() never
+  // re-subscribes — this observer stays detached by design (avoids repeatedly
+  // invoking a getter known to throw). The exception propagates through the
+  // notify() finally block to the assignment site.
   this.unsubscribe();
   const lastValue = this._lastValue;
   const nextValue = this._get();

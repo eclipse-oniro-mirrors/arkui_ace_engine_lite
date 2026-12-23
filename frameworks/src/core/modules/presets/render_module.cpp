@@ -121,7 +121,13 @@ jerry_value_t RenderModule::CreateElement(jerry_value_t tagName, jerry_value_t o
     }
 
     // render successfully
-    return component->GetNativeElement();
+    // the native handler return value is owned by the VM; the component
+    // holds its own reference, so acquire one for the return path. Without
+    // this every register/argument transit steals a reference, the count
+    // wraps below zero and the next ecma_ref_object() aborts with
+    // ERR_REF_COUNT_LIMIT. (aligns with !1068, prerequisite for the
+    // ListAdapter if-item borrow release in !1082)
+    return jerry_acquire_value(component->GetNativeElement());
 }
 
 jerry_value_t RenderModule::CreateElement(const jerry_value_t func,

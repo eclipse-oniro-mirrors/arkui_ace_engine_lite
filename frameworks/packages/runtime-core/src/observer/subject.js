@@ -27,6 +27,11 @@ import {
 // notify snapshot scratch (see Subject.prototype.notify)
 const notifyScratch = [];
 let notifyScratchLength = 0;
+// module-level collector: zero closure allocation per notify (only references
+// module-level state, so a plain function suffices and the engine can inline)
+function collectObserver(observer) {
+    notifyScratch[notifyScratchLength++] = observer;
+}
 
 export function Subject(target) {
   const subject = this;
@@ -89,13 +94,17 @@ Subject.prototype.notify = function(key) {
   // zero allocations — per-notify array/closure churn fragments the jerry heap
   // under high-frequency data updates.
   const base = notifyScratchLength;
-  const collect = observer => {
-    notifyScratch[notifyScratchLength++] = observer;
-  };
-  this._obsMap[key].forEach(collect);
+  this._obsMap[key].forEach(collectObserver);
+  const observers = this._obsMap[key];
   try {
     for (let i = base; i < notifyScratchLength; i++) {
-      notifyScratch[i].update();
+      // skip observers unsubscribed by a preceding callback in this same
+      // notify round: Set.forEach would have skipped deleted entries, and
+      // calling update() on a dead observer would re-subscribe it via _get()
+      const observer = notifyScratch[i];
+      if (observers.has(observer)) {
+        observer.update();
+      }
     }
   } finally {
     // null out slots so a shrunk observer set cannot pin stale observers
