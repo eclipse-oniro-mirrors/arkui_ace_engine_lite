@@ -38,8 +38,8 @@ public:
     ~Router()
     {
         // Cancel the pending async page switching task first, before any
-        // StateMachine is destructed: a pending ReplaceAsync/PushAsync/
-        // BackAsync would run later and touch members of this freed Router.
+        // StateMachine is destructed: a pending ReplaceAsync would run later
+        // and touch members of this freed Router.
         if (taskID_ != DISPATCH_FAILURE) {
             AsyncTaskManager::GetInstance().Cancel(taskID_);
             taskID_ = DISPATCH_FAILURE;
