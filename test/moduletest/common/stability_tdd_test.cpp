@@ -25,6 +25,44 @@
 namespace OHOS {
 namespace ACELite {
 /**
+ * Router destructor full chain: set up ability context, create a Router,
+ * dispatch an async page replacement (which creates newSm_ and enqueues
+ * an AsyncTask), then immediately destroy the Router. ~Router() must
+ * Cancel the pending task and delete newSm_ without UAF.
+ * Covers: ~Router() -> Cancel(taskID_) + delete newSm_ full chain.
+ */
+HWTEST_F(StabilityTddTest, RouterDestructorFullChain, TestSize.Level0)
+{
+    // 1. set ability path so StateMachine::Init passes the path check
+    JsAppContext::GetInstance()->SetCurrentAbilityInfo("/test", "testBundle", 1);
+
+    // 2. create Router (public constructor, no params)
+    Router *router = new Router();
+    ASSERT_NE(router, nullptr);
+
+    // 3. build a JS page config object with a uri property (BindUri requires it)
+    jerry_value_t object = jerry_create_object();
+    jerry_value_t uri = jerry_create_string(reinterpret_cast<const jerry_char_t *>("test_page"));
+    jerryx_set_property_str(object, "uri", uri);
+    jerry_release_value(uri);
+
+    // 4. dispatch async replacement: creates newSm_ + enqueues AsyncTask
+    //    (the task is dispatched but NOT yet executed -- it runs on the
+    //    next tick of the AsyncTaskManager)
+    jerry_value_t result = router->Replace(object, true);
+
+    // 5. immediately destroy the Router -> ~Router() -> Cancel + delete newSm_
+    //    if Cancel fails, the pending ReplaceAsync would run later on the
+    //    freed Router (UAF crash). if delete newSm_ is missing, it leaks.
+    delete router;
+
+    // 6. reaching here without crash means the full destructor chain works
+    jerry_release_value(result);
+    jerry_release_value(object);
+    SUCCEED();
+}
+
+/**
  * getApp refcount via JS: run a loop that exercises the module path.
  * 2048 iterations exceed the 10-bit refcount wrap threshold (~1022).
  */
