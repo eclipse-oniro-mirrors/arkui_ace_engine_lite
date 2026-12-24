@@ -26,6 +26,7 @@
 namespace {
 constexpr int32_t XCOMPONENT_TEST_WIDTH = 240;
 constexpr int32_t XCOMPONENT_TEST_HEIGHT = 240;
+constexpr int SURFACE_ID_STRING_RADIX = 10; /* surface id is a decimal string */
 constexpr size_t SURFACE_ID_BUF_LEN = 32;
 
 bool g_onloadFired = false;
@@ -86,7 +87,7 @@ uint64_t GetApiSurfaceId(Component *component)
                                                    sizeof(buf) - 1);
     jerry_release_value(sidValue);
     if (len > 0) {
-        id = strtoull(buf, nullptr, 10);
+        id = strtoull(buf, nullptr, SURFACE_ID_STRING_RADIX);
     }
     return id;
 }
