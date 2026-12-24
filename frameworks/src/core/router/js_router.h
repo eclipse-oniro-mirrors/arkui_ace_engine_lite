@@ -17,6 +17,7 @@
 
 #include "js_page_state_machine.h"
 #include "non_copyable.h"
+#include "async_task_manager.h"
 #ifdef ENABLE_PAGE_TRANSITION_EFFECT
 #include "page_transition.h"
 #endif
@@ -36,6 +37,18 @@ public:
 
     ~Router()
     {
+        // Cancel the pending async page switching task first, before any
+        // StateMachine is destructed: a pending ReplaceAsync would run later
+        // and touch members of this freed Router.
+        // Note: this fix covers pending tasks only. A reentrant destroy
+        // (Router deleted while ReplaceSync() is on the stack) is NOT covered:
+        // AsyncTaskManager::Callback() unlinks the node before invoking the
+        // handler, so Cancel() cannot see a running task. A generation-counter
+        // guard would be needed for that scenario.
+        if (taskID_ != DISPATCH_FAILURE) {
+            AsyncTaskManager::GetInstance().Cancel(taskID_);
+            taskID_ = DISPATCH_FAILURE;
+        }
 #ifdef ENABLE_PAGE_TRANSITION_EFFECT
         // stop the running transition first, otherwise AnimatorManager keeps driving freed views
         FinishTransition();
@@ -43,6 +56,14 @@ public:
 #endif
         if (currentSm_ != nullptr) {
             delete currentSm_;
+        }
+        // newSm_ may be alive when the Router is destroyed in the middle of
+        // an async page replacement; delete it to prevent a leak.
+        // Ownership: newSm_ is exclusively owned by Router; ReplaceSync()
+        // transfers it to currentSm_ and nulls it. Do not hand it to async
+        // tasks or smart pointers -- double free would result.
+        if (newSm_ != nullptr) {
+            delete newSm_;
         }
     }
     jerry_value_t Replace(jerry_value_t object, bool async = true);

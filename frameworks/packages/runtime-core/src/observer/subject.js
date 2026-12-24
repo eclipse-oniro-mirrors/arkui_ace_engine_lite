@@ -24,6 +24,15 @@ import {
  * Subject constructor
  * @param {any} target the target object to be observed
  */
+// notify snapshot scratch (see Subject.prototype.notify)
+const notifyScratch = [];
+let notifyScratchLength = 0;
+// module-level collector: zero closure allocation per notify (only references
+// module-level state, so a plain function suffices and the engine can inline)
+function collectObserver(observer) {
+    notifyScratch[notifyScratchLength++] = observer;
+}
+
 export function Subject(target) {
   const subject = this;
   subject._hijacking = true;
@@ -77,7 +86,35 @@ Subject.prototype.notify = function(key) {
   ) {
     return void 0;
   }
-  this._obsMap[key].forEach(observer => observer.update());
+  // iterate a snapshot of the observer set: Observer.update unsubscribes before
+  // re-collecting its dependencies, so the live set gains entries while we are
+  // iterating it (Set.forEach would revisit them and never terminate).
+  // The snapshot reuses one module-level scratch array with per-recursion cursors
+  // (nested notify calls use their own [base, end) segment), so a notify performs
+  // zero allocations — per-notify array/closure churn fragments the jerry heap
+  // under high-frequency data updates.
+  const base = notifyScratchLength;
+  this._obsMap[key].forEach(collectObserver);
+  const observers = this._obsMap[key];
+  try {
+    for (let i = base; i < notifyScratchLength; i++) {
+      // skip observers unsubscribed by a preceding callback in this same
+      // notify round: Set.forEach would have skipped deleted entries, and
+      // calling update() on a dead observer would re-subscribe it via _get()
+      const observer = notifyScratch[i];
+      if (observers.has(observer)) {
+        observer.update();
+      }
+    }
+  } finally {
+    // null out slots so a shrunk observer set cannot pin stale observers
+    // until a larger notify overwrites them; restore the cursor even if
+    // an update() callback throws
+    for (let i = base; i < notifyScratchLength; i++) {
+      notifyScratch[i] = null;
+    }
+    notifyScratchLength = base;
+  }
   return void 1;
 };
 
