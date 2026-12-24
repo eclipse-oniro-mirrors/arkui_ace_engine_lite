@@ -224,11 +224,11 @@ UIView *ListAdapter::GetView(UIView *inView, int16_t index)
     UIView *newView = ComponentUtils::GetViewFromBindingObject(element);
     if (newView == nullptr) {
         HILOG_ERROR(HILOG_MODULE_ACE, "List adapter: Failed to get view from js object.");
-        // only the if-item holds an owned (+1) reference; the common-item
+        // only if-items and for-items hold owned (+1) references; the common-item
         // element is borrowed from listItems_ (no acquire) and must NOT be
         // released here -- releasing it would over-release the list's own
         // reference and cause a double release on the next DeleteItem/refresh
-        if (isIfItem) {
+        if (isIfItem || isFor) {
             jerry_release_value(element);
         }
         return nullptr;
