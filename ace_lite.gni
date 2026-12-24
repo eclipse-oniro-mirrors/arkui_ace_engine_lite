@@ -27,6 +27,12 @@ declare_args() {
   ace_engine_lite_enable_element_transition_capability = false
   ace_engine_lite_enable_gradient_capability = false
 
+  # XComponent component gate. Default OFF: the component registers only when
+  # the product turns it on (and the graphic_surface_lite part is present),
+  # e.g.
+  #   arkui/ace_engine_lite features: [ "ace_engine_lite_xcomponent_enable = true" ]
+  ace_engine_lite_xcomponent_enable = false
+
   # app preload feature gate. Default OFF: the engine links
   # the built-in null seam (preload_seam_null.cpp) and behaves exactly like the
   # upstream engine. Enable per-product through the component "features" in
@@ -66,6 +72,12 @@ if (!defined(global_parts_info) ||
   ace_lite_common_defines += [ "ace_engine_lite_surface_lite_enable" ]
 } else {
   ace_engine_lite_surface_lite_enable = false
+}
+
+if (ace_engine_lite_xcomponent_enable) {
+  ace_lite_common_defines += [ "FEATURE_COMPONENT_XCOMPONENT=1" ]
+} else {
+  ace_lite_common_defines += [ "FEATURE_COMPONENT_XCOMPONENT=0" ]
 }
 
 if (!defined(global_parts_info) ||
@@ -344,6 +356,12 @@ if (ace_engine_lite_enable_flex_layout_config) {
   ace_lite_sources += [
     "$ACE_LITE_PATH/src/core/components/component_flex.cpp",
     "$ACE_LITE_PATH/src/core/components/flex_layout_utils.cpp",
+  ]
+}
+
+if (ace_engine_lite_xcomponent_enable) {
+  ace_lite_sources += [
+    "$ACE_LITE_PATH/src/core/components/xcomponent_component.cpp",
   ]
 }
 

@@ -322,9 +322,10 @@ enum {
     KEYWORD(TRANSITION_EFFECT, transitionEffect) // transition effect, arkui own property
 #endif
     KEYWORD(TRUE, true) // common attributes
-#if ((FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1))
+#if ((FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1) || \
+    (FEATURE_COMPONENT_XCOMPONENT == 1))
     KEYWORD(TYPE, type) // clock-hand type
-#endif // (FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1)
+#endif // type attribute for analog clock, edittext or xcomponent
     KEYWORD(VALUE, value) // common attributes
     KEYWORD(VERTICAL, vertical) // swiper attr vertical
 #if (FEATURE_COMPONENT_VIDEO == 1)
@@ -419,6 +420,13 @@ enum {
     KEYWORD(VISIBILITY, visibility) // svg visibility style
     KEYWORD(TEXT_ANCHOR, textAnchor) // svg text anchor style
 #endif // FEATURE_COMPONENT_SVG
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+    // XComponent keywords are appended at the enum tail so enabling or
+    // disabling the feature does not shift the ids of other keywords.
+    KEYWORD(DESTROY, destroy) // xcomponent destroy event listener
+    KEYWORD(LOAD, load) // xcomponent load event listener
+    KEYWORD(XCOMPONENT, xcomponent) // xcomponent tag name
+#endif // FEATURE_COMPONENT_XCOMPONENT
     // Reused by the struct end
 // clang-format on
 #ifdef KEYWORDS_ENUM_DEFINE

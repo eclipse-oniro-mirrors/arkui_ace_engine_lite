@@ -279,6 +279,11 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
             if (!strcmp(s, "atasets")) {
                 return K_DATASETS;
             }
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+            if (!strcmp(s, "estroy")) {
+                return K_DESTROY;
+            }
+#endif // FEATURE_COMPONENT_XCOMPONENT
 #if (FEATURE_DATE_FORMAT == 1)
             if (!strcmp(s, "ay")) {
                 return K_DAY;
@@ -486,6 +491,11 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
             if (!strcmp(s, "abels")) {
                 return K_LABELS;
             }
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+            if (!strcmp(s, "oad")) {
+                return K_LOAD;
+            }
+#endif // FEATURE_COMPONENT_XCOMPONENT
             if (!strcmp(s, "arger")) {
                 return K_LARGER;
             }
@@ -1023,11 +1033,12 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
             if (!strcmp(s, "extOverflow")) {
                 return K_TEXT_OVERFLOW;
             }
-#if ((FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1))
+#if ((FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1) || \
+    (FEATURE_COMPONENT_XCOMPONENT == 1))
             if (!strcmp(s, "ype")) {
                 return K_TYPE;
             }
-#endif // (FEATURE_COMPONENT_ANALOG_CLOCK == 1) || (FEATURE_COMPONENT_EDITTEXT == 1)
+#endif // type attribute for analog clock, edittext or xcomponent
             break;
         case 'u':
 #if (FEATURE_NUMBER_FORMAT == 1)
@@ -1072,6 +1083,13 @@ uint16_t KeyParser::ParseKeyId(const char *s, const size_t len)
                 return K_WRAP;
             }
             break;
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+        case 'x':
+            if (!strcmp(s, "component")) {
+                return K_XCOMPONENT;
+            }
+            break;
+#endif // FEATURE_COMPONENT_XCOMPONENT
         case '2':
 #if (FEATURE_DATE_FORMAT == 1)
             if (!strcmp(s, "-digit")) {

@@ -60,6 +60,22 @@ unittest("js_frameworks_test_div") {
   deps = ace_test_deps
 }
 
+if (defined(ace_engine_lite_xcomponent_enable) &&
+    ace_engine_lite_xcomponent_enable) {
+  unittest("js_frameworks_test_xcomponent") {
+    output_extension = "bin"
+    output_dir = test_output_root
+    configs = [ "$ace_lite_root/test:test_common_config" ]
+    defines = [ "FEATURE_COMPONENT_XCOMPONENT=1" ]
+    sources = [
+      "$ace_lite_root/test/moduletest/common/base_test.cpp",
+      "root_component_mock.cpp",
+      "xcomponent_tdd_test.cpp",
+    ]
+    deps = ace_test_deps
+  }
+}
+
 unittest("js_frameworks_test_event_bubble") {
   output_extension = "bin"
   output_dir = test_output_root

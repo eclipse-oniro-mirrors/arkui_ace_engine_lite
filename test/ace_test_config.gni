@@ -69,6 +69,13 @@ ace_test_defines = [
   "FEATURE_TERMINATE_ABILITY=1",
 ]
 
+# Sync framework feature switches (ace_lite.gni) into test binaries: they
+# compile keys.h / component_factory.h with their own define set, so keyword
+# ids (K_XXX) must match the ones libace_lite.so was built with, otherwise
+# ParseKeyId() returns an id the factory switch does not know (e.g. camera
+# and media keywords shift K_XCOMPONENT) and CreateComponent() returns null.
+ace_test_defines += ace_lite_common_defines
+
 ace_test_deps = [
   "$ACE_LITE_COMMON_PATH:ace_common_lite",
   "$MODULE_MANAGER_PATH:ace_module_manager_lite",

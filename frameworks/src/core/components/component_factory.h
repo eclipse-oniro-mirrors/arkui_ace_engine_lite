@@ -62,6 +62,9 @@
 #endif // FEATURE_COMPONENT_TABS
 #include "text_component.h"
 #include "video_component.h"
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+#include "xcomponent_component.h"
+#endif // FEATURE_COMPONENT_XCOMPONENT
 
 namespace OHOS {
 namespace ACELite {
@@ -93,6 +96,11 @@ public:
                 component = new CanvasComponent(options, children, styleManager);
                 break;
 #endif // FEATURE_COMPONENT_CANVAS
+#if (FEATURE_COMPONENT_XCOMPONENT == 1)
+            case K_XCOMPONENT:
+                component = new XComponentComponent(options, children, styleManager);
+                break;
+#endif // FEATURE_COMPONENT_XCOMPONENT
             case K_DIV:
                 component = new DivComponent(options, children, styleManager);
                 break;
