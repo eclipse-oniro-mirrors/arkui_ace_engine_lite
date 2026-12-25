@@ -50,4 +50,8 @@ group("components_unittest") {
   if (ace_engine_lite_enable_animation_capability) {
     deps += [ "common:js_frameworks_test_transition" ]
   }
+
+  if (ace_engine_lite_xcomponent_enable) {
+    deps += [ "common:js_frameworks_test_xcomponent" ]
+  }
 }

@@ -47,6 +47,13 @@
 #endif
 
 /**
+ * enable XComponent component
+ */
+#ifndef FEATURE_COMPONENT_XCOMPONENT
+#define FEATURE_COMPONENT_XCOMPONENT 0
+#endif
+
+/**
  * enable edittext component Feature
  */
 #ifndef FEATURE_COMPONENT_EDITTEXT
