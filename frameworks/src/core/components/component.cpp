@@ -139,7 +139,11 @@ Component::Component(jerry_value_t options, jerry_value_t children, AppStyleMana
       nextSibling_(nullptr),
       parent_(nullptr),
       styleManager_(styleManager),
+#if (FEATURE_COMPONENT_VIDEO == 1)
+      options_(jerry_acquire_value(options)),
+#else
       options_(options),
+#endif
       children_(UNDEFINED),
       onClickListener_(nullptr),
       onLongPressListener_(nullptr),
@@ -334,6 +338,11 @@ void Component::Release()
     ACE_FREE(viewId_);
     // release js object
     jerry_release_value(nativeElement_);
+#if (FEATURE_COMPONENT_VIDEO == 1)
+    /* paired with the constructor acquire: the component owns a reference
+     * of its own on the options object */
+    jerry_release_value(options_);
+#endif
     jerry_release_value(descriptors_);
     jerry_release_value(children_);
     jerry_release_value(viewModel_);
@@ -1995,6 +2004,11 @@ void Component::AppendIfDescriptor(Component *parent, const jerry_value_t descri
             AppendDescriptorOrElement(parent, decriptorOrElement);
 
             // does decriptorOrElement need to be release if decriptorOrElement is descriptor
+#if (FEATURE_COMPONENT_VIDEO == 1)
+            // the render result is an owned reference (RenderModule::CreateElement
+            // acquires element values for the VM), so drop it after appending
+            JSRelease(decriptorOrElement);
+#endif
         }
     } else {
         DescriptorUtils::DelIfDescriptorRendered(descriptor);
@@ -2012,6 +2026,11 @@ void Component::AppendForDescriptor(Component *parent, const jerry_value_t descr
         // because decriptorOrElements is the result of jerry_create_object but jerry_get_property
         descriptorOrelements = DescriptorUtils::RenderForDescriptor(descriptor);
         AppendDescriptorOrElements(parent, descriptorOrelements);
+#if (FEATURE_COMPONENT_VIDEO == 1)
+        // the render result is an owned reference (RenderModule::CreateElement
+        // acquires element values for the VM), so drop it after appending
+        JSRelease(descriptorOrelements);
+#endif
     }
 }
 
@@ -2223,6 +2242,9 @@ void Component::UpdateDescriptor(Component *parent, const jerry_value_t descript
         // Re-render descriptor
         JSValue descriptorOrElements = DescriptorUtils::RenderForDescriptor(descriptor);
         AppendDescriptorOrElements(parent, descriptorOrElements);
+#if (FEATURE_COMPONENT_VIDEO == 1)
+        JSRelease(descriptorOrElements);
+#endif
     } else {
         // never
     }

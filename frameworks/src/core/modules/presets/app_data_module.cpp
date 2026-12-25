@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "acelite_config.h"
 #include "app_data_module.h"
 
 #include "ace_log.h"
